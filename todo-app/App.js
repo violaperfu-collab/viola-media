@@ -1,0 +1,276 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  I18nManager,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  Alert,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// التخطيط ثابت (row-reverse) عشان يطلع عربي صح على أي جهاز
+I18nManager.allowRTL(false);
+I18nManager.forceRTL(false);
+
+const STORAGE_KEY = 'todo-tasks-v1';
+
+const C = {
+  bg: '#F7EFE8',
+  paper: '#FFFDFB',
+  line: '#D9D4DE',
+  ink: '#2B2B33',
+  sage: '#7FA08C',
+  sageSoft: '#DCE8E0',
+  peach: '#F2B8A4',
+  peachSoft: '#FBE4DB',
+  blue: '#8FA7C4',
+  gold: '#E9C46A',
+  muted: '#9A95A3',
+};
+
+const PRIORITIES = [
+  { key: 'high', label: 'عالية', color: '#E58E8E' },
+  { key: 'mid', label: 'متوسطة', color: C.gold },
+  { key: 'low', label: 'عادية', color: C.sage },
+];
+
+const startOfDay = (d) => {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+};
+const addDays = (n) => {
+  const d = startOfDay(new Date());
+  d.setDate(d.getDate() + n);
+  return d.getTime();
+};
+const DUES = [
+  { label: 'بدون موعد', value: null },
+  { label: 'النهارده', value: () => addDays(0) },
+  { label: 'بكرة', value: () => addDays(1) },
+  { label: 'بعد أسبوع', value: () => addDays(7) },
+];
+
+const dueLabel = (ts) => {
+  if (!ts) return null;
+  const diff = Math.round((ts - startOfDay(new Date()).getTime()) / 86400000);
+  if (diff < 0) return { text: 'متأخرة', late: true };
+  if (diff === 0) return { text: 'النهارده', late: false };
+  if (diff === 1) return { text: 'بكرة', late: false };
+  return { text: new Date(ts).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }), late: false };
+};
+
+export default function App() {
+  const [tasks, setTasks] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [text, setText] = useState('');
+  const [priority, setPriority] = useState('low');
+  const [dueIdx, setDueIdx] = useState(0);
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => raw && setTasks(JSON.parse(raw)))
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, []);
+
+  useEffect(() => {
+    if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)).catch(() => {});
+  }, [tasks, loaded]);
+
+  const add = () => {
+    const title = text.trim();
+    if (!title) return;
+    const d = DUES[dueIdx].value;
+    setTasks((t) => [
+      { id: Date.now().toString(), title, done: false, priority, due: d ? d() : null },
+      ...t,
+    ]);
+    setText('');
+    setPriority('low');
+    setDueIdx(0);
+  };
+
+  const toggle = (id) => setTasks((t) => t.map((x) => (x.id === id ? { ...x, done: !x.done } : x)));
+  const remove = (id) => setTasks((t) => t.filter((x) => x.id !== id));
+  const clearDone = () => setTasks((t) => t.filter((x) => !x.done));
+
+  const confirmRemove = (id) => {
+    if (Platform.OS === 'web') return remove(id);
+    Alert.alert('حذف المهمة', 'متأكد إنك عايز تحذفها؟', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: () => remove(id) },
+    ]);
+  };
+
+  const sorted = useMemo(() => {
+    const rank = { high: 0, mid: 1, low: 2 };
+    return [...tasks].sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1;
+      if (rank[a.priority] !== rank[b.priority]) return rank[a.priority] - rank[b.priority];
+      return (a.due ?? Infinity) - (b.due ?? Infinity);
+    });
+  }, [tasks]);
+
+  const doneCount = tasks.filter((t) => t.done).length;
+
+  return (
+    <SafeAreaView style={s.root}>
+      <StatusBar style="dark" />
+      <Text style={[s.deco, { top: 14, right: 18 }]}>📎</Text>
+      <Text style={[s.deco, { top: 12, left: 18 }]}>📋</Text>
+      <Text style={[s.deco, { bottom: 10, left: 16 }]}>☕</Text>
+      <Text style={[s.deco, { bottom: 10, right: 16 }]}>🪴</Text>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.paper}>
+          <Text style={s.title}>قائمة المهام</Text>
+          <Text style={s.sub}>
+            {tasks.length === 0 ? 'ابدأ بإضافة أول مهمة ✨' : `${doneCount} من ${tasks.length} خلصت`}
+          </Text>
+
+          <View style={s.addBox}>
+            <View style={s.addRow}>
+              <TextInput
+                style={s.input}
+                value={text}
+                onChangeText={setText}
+                placeholder="اكتب مهمة جديدة..."
+                placeholderTextColor={C.muted}
+                onSubmitEditing={add}
+                returnKeyType="done"
+                textAlign="right"
+              />
+              <Pressable style={s.addBtn} onPress={add}>
+                <Text style={s.addBtnTxt}>＋</Text>
+              </Pressable>
+            </View>
+            <View style={s.chips}>
+              {PRIORITIES.map((p) => (
+                <Pressable
+                  key={p.key}
+                  onPress={() => setPriority(p.key)}
+                  style={[s.chip, priority === p.key && { backgroundColor: p.color, borderColor: p.color }]}
+                >
+                  <Text style={[s.chipTxt, priority === p.key && { color: '#fff' }]}>{p.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <View style={s.chips}>
+              {DUES.map((d, i) => (
+                <Pressable
+                  key={d.label}
+                  onPress={() => setDueIdx(i)}
+                  style={[s.chip, dueIdx === i && { backgroundColor: C.blue, borderColor: C.blue }]}
+                >
+                  <Text style={[s.chipTxt, dueIdx === i && { color: '#fff' }]}>{d.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+            {sorted.map((t) => {
+              const due = dueLabel(t.due);
+              const pr = PRIORITIES.find((p) => p.key === t.priority);
+              return (
+                <View key={t.id} style={s.row}>
+                  <Pressable onPress={() => toggle(t.id)} style={[s.box, t.done && s.boxDone]}>
+                    {t.done && <Text style={s.tick}>✓</Text>}
+                  </Pressable>
+                  <View style={s.rowBody}>
+                    <Text style={[s.rowTxt, t.done && s.rowTxtDone]}>{t.title}</Text>
+                    <View style={s.meta}>
+                      <View style={[s.dot, { backgroundColor: pr.color }]} />
+                      <Text style={s.metaTxt}>{pr.label}</Text>
+                      {due && (
+                        <Text style={[s.metaTxt, due.late && !t.done && { color: '#D66' }]}>· {due.text}</Text>
+                      )}
+                    </View>
+                  </View>
+                  <Pressable onPress={() => confirmRemove(t.id)} hitSlop={10}>
+                    <Text style={s.del}>🗑</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+            {doneCount > 0 && (
+              <Pressable onPress={clearDone} style={s.clear}>
+                <Text style={s.clearTxt}>مسح المهام المنتهية</Text>
+              </Pressable>
+            )}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: C.bg },
+  deco: { position: 'absolute', fontSize: 30, opacity: 0.9 },
+  paper: {
+    flex: 1,
+    backgroundColor: C.paper,
+    margin: 18,
+    marginTop: 44,
+    marginBottom: 46,
+    borderRadius: 36,
+    paddingHorizontal: 18,
+    paddingTop: 20,
+    borderWidth: 3,
+    borderColor: '#fff',
+    shadowColor: '#C9B8AA',
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
+  },
+  title: { fontSize: 32, fontWeight: '800', color: C.ink, textAlign: 'center' },
+  sub: { textAlign: 'center', color: C.muted, marginTop: 4, marginBottom: 12, fontSize: 14 },
+  addBox: { backgroundColor: C.sageSoft, borderRadius: 20, padding: 12, marginBottom: 10, gap: 8 },
+  addRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
+  input: {
+    minWidth: 0,
+    flex: 1,
+    backgroundColor: '#fff',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 16,
+    color: C.ink,
+    writingDirection: 'rtl',
+  },
+  addBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' },
+  addBtnTxt: { color: '#fff', fontSize: 24, lineHeight: 28 },
+  chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
+  chip: { borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  chipTxt: { fontSize: 13, color: C.ink },
+  row: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.line,
+  },
+  box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
+  boxDone: { backgroundColor: C.sage, borderColor: C.sage },
+  tick: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  rowBody: { flex: 1 },
+  rowTxt: { fontSize: 17, color: C.ink, textAlign: 'right', writingDirection: 'rtl' },
+  rowTxtDone: { textDecorationLine: 'line-through', color: C.muted },
+  meta: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, marginTop: 3 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  metaTxt: { fontSize: 12, color: C.muted },
+  del: { fontSize: 18, opacity: 0.7 },
+  clear: { alignSelf: 'center', marginTop: 16, backgroundColor: C.peachSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
+  clearTxt: { color: '#B5654C', fontSize: 14 },
+});

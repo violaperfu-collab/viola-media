@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "قائمة المهام",
+    "slug": "todo-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7EFE8",
+    "ios": { "supportsTablet": true },
+    "android": { "package": "com.violamedia.todoapp" },
+    "web": { "bundler": "metro" }
+  }
+}
