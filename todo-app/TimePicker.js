@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useStyles } from './theme';
 
 const ar = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
@@ -13,6 +14,7 @@ export function fmtTime(t) {
 const PRESETS = [['٩ ص', '09:00'], ['١٢ ظ', '12:00'], ['٣ م', '15:00'], ['٦ م', '18:00'], ['٩ م', '21:00']];
 
 export default function TimePicker({ value, onChange }) {
+  const t = useStyles(make);
   const [h24, m] = value.split(':').map(Number);
   const pm = h24 >= 12;
   const h12 = h24 % 12 || 12;
@@ -60,18 +62,18 @@ export default function TimePicker({ value, onChange }) {
   );
 }
 
-const t = StyleSheet.create({
-  box: { backgroundColor: '#fff', borderRadius: 16, padding: 10, gap: 10 },
+const make = (C) => StyleSheet.create({
+  box: { backgroundColor: C.surface, borderRadius: 16, padding: 10, gap: 10 },
   presets: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   row: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 14 },
   col: { alignItems: 'center', gap: 4 },
-  lbl: { fontSize: 12, color: '#9A95A3' },
+  lbl: { fontSize: 12, color: C.muted },
   step: { alignItems: 'center', gap: 4 },
-  btn: { width: 36, height: 30, borderRadius: 10, backgroundColor: '#DCE8E0', alignItems: 'center', justifyContent: 'center' },
-  btnTxt: { fontSize: 16, color: '#2B2B33' },
-  val: { fontSize: 24, fontWeight: '700', color: '#2B2B33', minWidth: 40, textAlign: 'center' },
-  colon: { fontSize: 24, fontWeight: '700', marginTop: 16 },
-  chip: { borderWidth: 1, borderColor: '#D9D4DE', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: '#fff', alignItems: 'center' },
-  chipOn: { backgroundColor: '#7FA08C', borderColor: '#7FA08C' },
-  chipTxt: { fontSize: 13, color: '#2B2B33' },
+  btn: { width: 36, height: 30, borderRadius: 10, backgroundColor: C.sageSoft, alignItems: 'center', justifyContent: 'center' },
+  btnTxt: { fontSize: 16, color: C.ink },
+  val: { fontSize: 24, fontWeight: '700', color: C.ink, minWidth: 40, textAlign: 'center' },
+  colon: { fontSize: 24, fontWeight: '700', marginTop: 16, color: C.ink },
+  chip: { borderWidth: 1, borderColor: C.line, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: C.surface, alignItems: 'center' },
+  chipOn: { backgroundColor: C.sage, borderColor: C.sage },
+  chipTxt: { fontSize: 13, color: C.ink },
 });

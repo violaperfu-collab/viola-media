@@ -1,0 +1,87 @@
+import { StyleSheet } from 'react-native';
+
+export const makeStyles = (C) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: C.bg },
+    deco: { position: 'absolute', fontSize: 30, opacity: 0.9 },
+    paper: {
+      flex: 1, backgroundColor: C.paper, margin: 18, marginTop: 44, marginBottom: 46, borderRadius: 36,
+      paddingHorizontal: 18, paddingTop: 16, borderWidth: 3, borderColor: C.paperBorder,
+      shadowColor: C.shadow, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 4,
+    },
+    header: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+    themeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.sageSoft, alignItems: 'center', justifyContent: 'center' },
+    themeTxt: { fontSize: 18 },
+    title: { fontSize: 30, fontWeight: '800', color: C.ink, textAlign: 'center' },
+    sub: { textAlign: 'center', color: C.muted, marginTop: 2, marginBottom: 10, fontSize: 13 },
+
+    stats: { flexDirection: 'row-reverse', alignItems: 'center', gap: 14, backgroundColor: C.sageSoft, borderRadius: 20, padding: 12, marginBottom: 10 },
+    statsBody: { flex: 1, gap: 3 },
+    statsMain: { fontSize: 16, fontWeight: '700', color: C.ink, textAlign: 'right' },
+    statsSub: { fontSize: 13, color: C.muted, textAlign: 'right' },
+
+    tabs: { flexDirection: 'row-reverse', backgroundColor: C.sageSoft, borderRadius: 16, padding: 4, marginVertical: 10, gap: 4 },
+    tab: { flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: 'center' },
+    tabOn: { backgroundColor: C.sage },
+    tabTxt: { fontSize: 14, color: C.ink, fontWeight: '600' },
+    tabTxtOn: { color: '#fff' },
+
+    section: { fontSize: 13, fontWeight: '700', color: C.muted, textAlign: 'right', marginTop: 14, marginBottom: 2 },
+    sectionLate: { color: C.danger },
+    empty: { textAlign: 'center', color: C.muted, marginTop: 24, fontSize: 14 },
+
+    addBox: { backgroundColor: C.sageSoft, borderRadius: 20, padding: 12, marginBottom: 4, gap: 8 },
+    addRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
+    input: {
+      minWidth: 0, flex: 1, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10,
+      fontSize: 16, color: C.ink, writingDirection: 'rtl',
+    },
+    notes: { flex: 0, minHeight: 70, textAlignVertical: 'top' },
+    addBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' },
+    addBtnTxt: { color: '#fff', fontSize: 24, lineHeight: 28 },
+    optsToggle: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
+    optsTxt: { fontSize: 13, color: C.blue },
+    chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
+    chip: { borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+    chipTxt: { fontSize: 13, color: C.ink },
+    repeatLbl: { fontSize: 13, color: C.ink, alignSelf: 'center' },
+    hint: { fontSize: 12, color: C.muted, textAlign: 'right' },
+
+    row: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line },
+    box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
+    boxDone: { backgroundColor: C.sage, borderColor: C.sage },
+    tick: { color: '#fff', fontWeight: '800', fontSize: 16 },
+    rowBody: { flex: 1 },
+    rowTxt: { fontSize: 17, color: C.ink, textAlign: 'right', writingDirection: 'rtl' },
+    rowTxtDone: { textDecorationLine: 'line-through', color: C.muted },
+    meta: { flexDirection: 'row-reverse', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 3 },
+    dot: { width: 8, height: 8, borderRadius: 4 },
+    metaTxt: { fontSize: 12, color: C.muted },
+    fire: { fontSize: 12, color: C.peachInk, fontWeight: '700' },
+    del: { fontSize: 18, opacity: 0.7 },
+    snooze: { backgroundColor: C.sageSoft, borderRadius: 16, padding: 10, marginTop: 8, gap: 8 },
+
+    // أجندة اليوم
+    tl: { flexDirection: 'row-reverse' },
+    tlTime: { width: 66, paddingTop: 15, alignItems: 'flex-start' },
+    tlTimeTxt: { fontSize: 12, fontWeight: '700', color: C.ink },
+    tlLine: { width: 18, alignItems: 'center' },
+    tlBar: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: C.line },
+    tlDot: { marginTop: 19, width: 10, height: 10, borderRadius: 5, backgroundColor: C.sage, borderWidth: 2, borderColor: C.paper },
+    tlBody: { flex: 1 },
+
+    clear: { alignSelf: 'center', marginTop: 16, backgroundColor: C.peachSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
+    clearTxt: { color: C.peachInk, fontSize: 14 },
+    logout: { alignSelf: 'center', marginTop: 20 },
+    logoutTxt: { color: C.muted, fontSize: 12 },
+
+    detailHead: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+    detailTitle: { fontSize: 22, fontWeight: '800', color: C.ink },
+    back: { color: C.blue, fontSize: 16, width: 60, textAlign: 'right' },
+    saveBig: { backgroundColor: C.sage, borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
+    saveBigTxt: { color: '#fff', fontSize: 17, fontWeight: '700' },
+    detailActions: { flexDirection: 'row-reverse', gap: 10, marginTop: 10 },
+    actBtn: { flex: 1, backgroundColor: C.sageSoft, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+    actTxt: { fontSize: 14, color: C.ink },
+    created: { textAlign: 'center', color: C.muted, fontSize: 12, marginTop: 16 },
+  });

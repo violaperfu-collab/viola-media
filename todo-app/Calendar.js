@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useStyles } from './theme';
 
 export const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 // الأسبوع بيبدأ من السبت
@@ -8,6 +9,7 @@ const DAYS = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
 const sod = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
 
 export default function Calendar({ value, onPick }) {
+  const c = useStyles(make);
   const base = value ? new Date(value) : new Date();
   const [y, setY] = useState(base.getFullYear());
   const [m, setM] = useState(base.getMonth());
@@ -56,17 +58,17 @@ export default function Calendar({ value, onPick }) {
   );
 }
 
-const c = StyleSheet.create({
-  box: { backgroundColor: '#fff', borderRadius: 16, padding: 10 },
+const make = (C) => StyleSheet.create({
+  box: { backgroundColor: C.surface, borderRadius: 16, padding: 10 },
   head: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   nav: { width: 36, height: 32, alignItems: 'center', justifyContent: 'center' },
-  navTxt: { fontSize: 24, color: '#7FA08C', lineHeight: 26 },
-  month: { fontSize: 16, fontWeight: '700', color: '#2B2B33' },
+  navTxt: { fontSize: 24, color: C.sage, lineHeight: 26 },
+  month: { fontSize: 16, fontWeight: '700', color: C.ink },
   row: { flexDirection: 'row-reverse' },
-  dow: { flex: 1, textAlign: 'center', color: '#9A95A3', fontSize: 12, paddingVertical: 4 },
+  dow: { flex: 1, textAlign: 'center', color: C.muted, fontSize: 12, paddingVertical: 4 },
   cell: { flex: 1, aspectRatio: 1.15, alignItems: 'center', justifyContent: 'center' },
   day: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  today: { borderWidth: 1.5, borderColor: '#E9C46A' },
-  sel: { backgroundColor: '#7FA08C', borderColor: '#7FA08C' },
-  dayTxt: { fontSize: 14, color: '#2B2B33' },
+  today: { borderWidth: 1.5, borderColor: C.gold },
+  sel: { backgroundColor: C.sage, borderColor: C.sage },
+  dayTxt: { fontSize: 14, color: C.ink },
 });

@@ -6,7 +6,6 @@ import {
   Pressable,
   SafeAreaView,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -16,6 +15,14 @@ import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Calendar from './Calendar';
 import TimePicker, { fmtTime } from './TimePicker';
+import Ring from './Ring';
+import WeekStrip from './WeekStrip';
+import { ThemeProvider, useTheme, useStyles } from './theme';
+import { makeStyles } from './styles';
+import {
+  PRIORITIES, ar, startOfDay, addDays, shiftDay, weekStartOf, DAY_NAMES, DAY_ORDER, normRep, nextOccurrence,
+  repeatLabel, dueLabel, dateText, occursOn, streakOf, timeKey,
+} from './utils';
 import { ensurePermission, scheduleAll } from './notify';
 import { dueMs, shiftRemind, hmOf } from './reminder';
 import { connectSync } from './sync';
@@ -27,84 +34,20 @@ I18nManager.forceRTL(false);
 
 const STORAGE_KEY = 'todo-tasks-v1';
 
-const C = {
-  bg: '#F7EFE8',
-  paper: '#FFFDFB',
-  line: '#D9D4DE',
-  ink: '#2B2B33',
-  sage: '#7FA08C',
-  sageSoft: '#DCE8E0',
-  peach: '#F2B8A4',
-  peachSoft: '#FBE4DB',
-  blue: '#8FA7C4',
-  gold: '#E9C46A',
-  muted: '#9A95A3',
-};
-
-const PRIORITIES = [
-  { key: 'high', label: 'عالية', color: '#E58E8E' },
-  { key: 'mid', label: 'متوسطة', color: C.gold },
-  { key: 'low', label: 'عادية', color: C.sage },
-];
-
-const startOfDay = (d) => {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-};
-const addDays = (n) => {
-  const d = startOfDay(new Date());
-  d.setDate(d.getDate() + n);
-  return d.getTime();
-};
-const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5]; // الأسبوع يبدأ من السبت
-// التكرار: {type:'daily'} | {type:'weekly', days:[..]} | {type:'monthly', day:N}
-// (النسخ القديمة كانت بتحفظ مصفوفة أيام بس، بنحوّلها هنا)
-const normRep = (r) => (!r ? null : Array.isArray(r) ? (r.length ? { type: 'weekly', days: r } : null) : r);
-// أقرب ميعاد جاي بعد التاريخ (from) مباشرة
-const nextOccurrence = (rep, from) => {
-  const r = normRep(rep);
-  if (!r) return null;
-  const d = new Date(from);
-  if (r.type === 'daily') {
-    d.setDate(d.getDate() + 1);
-    return startOfDay(d).getTime();
-  }
-  if (r.type === 'weekly') {
-    for (let i = 0; i < 8; i++) {
-      d.setDate(d.getDate() + 1);
-      if (r.days.includes(d.getDay())) return startOfDay(d).getTime();
-    }
-    return null;
-  }
-  for (let i = 0; i < 3; i++) {
-    const y = d.getFullYear();
-    const m = d.getMonth() + i;
-    const dim = new Date(y, m + 1, 0).getDate();
-    const c = new Date(y, m, Math.min(r.day, dim)); // شهر أقصر من اليوم؟ آخر يوم فيه
-    if (c.getTime() > from) return c.getTime();
-  }
-  return null;
-};
-const repeatLabel = (rep) => {
-  const r = normRep(rep);
-  if (!r) return '';
-  if (r.type === 'daily') return 'كل يوم';
-  if (r.type === 'monthly') return `كل شهر (يوم ${r.day})`;
-  return 'كل ' + DAY_ORDER.filter((d) => r.days.includes(d)).map((d) => DAY_NAMES[d]).join(' و');
-};
-
-const dueLabel = (ts) => {
-  if (!ts) return null;
-  const diff = Math.round((ts - startOfDay(new Date()).getTime()) / 86400000);
-  if (diff < 0) return { text: 'متأخرة', late: true };
-  if (diff === 0) return { text: 'النهارده', late: false };
-  if (diff === 1) return { text: 'بكرة', late: false };
-  return { text: new Date(ts).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }), late: false };
-};
-
 export default function App() {
+  return (
+    <ThemeProvider>
+      <Main />
+    </ThemeProvider>
+  );
+}
+
+function Main() {
+  const { C, dark, mode, setMode } = useTheme();
+  const s = useStyles(makeStyles);
+  const [tab, setTab] = useState('today'); // today | week | all
+  const [selDay, setSelDay] = useState(addDays(1));
+  const [showOpts, setShowOpts] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState('');
@@ -186,8 +129,11 @@ export default function App() {
   useEffect(() => { ensurePermission(false); }, []);
   useEffect(() => { if (loaded) scheduleAll(tasks); }, [tasks, loaded]);
 
+  const defDue = () => (tab === 'today' ? addDays(0) : tab === 'week' ? selDay : null);
+  useEffect(() => { if (!editingId && !text) setDue(defDue()); }, [tab, selDay]);
+
   const resetForm = () => {
-    setText(''); setNotes(''); setPriority('low'); setDue(null); setTime(null);
+    setText(''); setNotes(''); setPriority('low'); setDue(defDue()); setTime(null); setShowOpts(false);
     setRepMode('none'); setRepDays([]); setShowCal(false); setShowTime(false); setEditingId(null);
     setRemMode('none'); setRemDay(null); setRemTime('09:00'); setShowRemCal(false);
   };
@@ -248,8 +194,12 @@ export default function App() {
     let n;
     if (normRep(t.repeat) && !t.done) {
       const nd = nextOccurrence(t.repeat, Math.max(t.due ?? 0, addDays(0)));
-      n = { ...t, done: false, due: nd, remind: shiftRemind(t, nd) };
-    } else n = { ...t, done: !t.done };
+      const consecutive = t.lastDue != null && nextOccurrence(t.repeat, t.lastDue) === t.due;
+      n = {
+        ...t, done: false, due: nd, remind: shiftRemind(t, nd),
+        lastDue: t.due, streak: consecutive ? (t.streak || 0) + 1 : 1, lastDoneAt: Date.now(), doneCount: (t.doneCount || 0) + 1,
+      };
+    } else n = { ...t, done: !t.done, doneAt: !t.done ? Date.now() : null };
     setTasks((all) => all.map((x) => (x.id === id ? n : x)));
     remote.current?.save(n);
   };
@@ -285,7 +235,32 @@ export default function App() {
     });
   }, [tasks]);
 
+  const today = addDays(0);
+  const byTime = (a, b) => (timeKey(a) < timeKey(b) ? -1 : timeKey(a) > timeKey(b) ? 1 : 0);
+  const stampToday = (t) => {
+    const ts = t.done ? t.doneAt : t.lastDoneAt;
+    return !!ts && startOfDay(ts).getTime() === today;
+  };
+  const doneToday = tasks.filter(stampToday).length;
+  const overdue = tasks.filter((t) => !t.done && t.due != null && t.due < today).sort((a, b) => dueMs(a) - dueMs(b));
+  const todayList = tasks.filter((t) => t.due === today).sort((a, b) => (a.done - b.done) || byTime(a, b));
+  const timedToday = todayList.filter((t) => t.time);
+  const allDayToday = todayList.filter((t) => !t.time);
+  const finishedRepeats = tasks.filter(
+    (t) => normRep(t.repeat) && t.lastDoneAt && startOfDay(t.lastDoneAt).getTime() === today && t.due !== today
+  );
+  const remainingToday = overdue.length + todayList.filter((t) => !t.done).length;
+  const totalToday = doneToday + remainingToday;
+  const bestStreak = Math.max(0, ...tasks.map(streakOf));
   const doneCount = tasks.filter((t) => t.done).length;
+
+  const weekStart = weekStartOf(selDay);
+  const weekCounts = {};
+  for (let k = 0; k < 7; k++) {
+    const d = shiftDay(weekStart, k);
+    weekCounts[d] = tasks.filter((t) => !t.done && occursOn(t, d)).length;
+  }
+  const dayList = tasks.filter((t) => occursOn(t, selDay)).sort((a, b) => (a.done - b.done) || byTime(a, b));
 
   const editing = editingId ? tasks.find((x) => x.id === editingId) : null;
 
@@ -317,6 +292,13 @@ export default function App() {
                 textAlign="right"
               />
             )}
+            {!editing && (
+              <Pressable style={s.optsToggle} onPress={() => setShowOpts((v) => !v)}>
+                <Text style={s.optsTxt}>{showOpts ? '▲ إخفاء الخيارات' : '⚙️ خيارات (ساعة، تنبيه، تكرار...)'}</Text>
+                <Text style={s.hint}>{due ? '📅 ' + (dueLabel(due).late ? dateText(due) : dueLabel(due).text) : 'بدون موعد'}</Text>
+              </Pressable>
+            )}
+            {(showOpts || editing) && (<>
             <View style={s.chips}>
               {PRIORITIES.map((p) => (
                 <Pressable
@@ -430,6 +412,7 @@ export default function App() {
               <Text style={s.hint}>هتتكرر كل شهر في نفس يوم الموعد ({new Date(due ?? addDays(0)).getDate()})</Text>
             )}
             {showCal && <Calendar value={due} onPick={(ts) => { setDue(ts); setShowCal(false); }} />}
+            </>)}
           </View>
   );
 
@@ -461,12 +444,90 @@ export default function App() {
     </ScrollView>
   ) : null;
 
+  const renderRow = (t, o = {}) => {
+    const dl = dueLabel(t.due);
+    const pr = PRIORITIES.find((p) => p.key === t.priority) || PRIORITIES[2];
+    const rep = normRep(t.repeat);
+    const streak = streakOf(t);
+    const checked = t.done || o.finished;
+    const metaItems = [<Text key="p" style={s.metaTxt}>{pr.label}</Text>];
+    if (rep) metaItems.push(<Text key="r" style={s.metaTxt}>🔁 {repeatLabel(rep)}</Text>);
+    if (dl && !o.hideDue) {
+      metaItems.push(
+        <Text key="d" style={[s.metaTxt, dl.late && !t.done && { color: C.danger }]}>{dl.late ? dateText(t.due) : dl.text}</Text>
+      );
+    }
+    if (t.time && !o.timeline) metaItems.push(<Text key="t" style={s.metaTxt}>{fmtTime(t.time)}</Text>);
+    if (t.remind) metaItems.push(<Text key="b" style={s.metaTxt}>🔔</Text>);
+    if (t.notes) metaItems.push(<Text key="n" style={s.metaTxt}>📝</Text>);
+    if (streak >= 2) metaItems.push(<Text key="f" style={s.fire}>🔥 {ar(streak)}</Text>);
+    const rowEl = (
+      <View>
+        <View style={[s.row, o.projected && { opacity: 0.6 }]}>
+          <Pressable
+            onPress={() => (o.projected || o.finished ? startEdit(t) : toggle(t.id))}
+            style={[s.box, checked && s.boxDone]}
+          >
+            {checked && <Text style={s.tick}>✓</Text>}
+          </Pressable>
+          <Pressable style={s.rowBody} onPress={() => startEdit(t)}>
+            <Text style={[s.rowTxt, checked && s.rowTxtDone]}>{t.title}</Text>
+            <View style={s.meta}>
+              <View style={[s.dot, { backgroundColor: pr.color }]} />
+              {metaItems.flatMap((it, k) => (k ? [<Text key={'sep' + k} style={s.metaTxt}>•</Text>, it] : [it]))}
+            </View>
+          </Pressable>
+          {!o.finished && (
+            <Pressable onPress={() => { setSnoozeId(snoozeId === t.id ? null : t.id); setSnoozeCal(false); }} hitSlop={10}>
+              <Text style={s.del}>⏰</Text>
+            </Pressable>
+          )}
+          <Pressable onPress={() => confirmRemove(t.id)} hitSlop={10}>
+            <Text style={s.del}>🗑</Text>
+          </Pressable>
+        </View>
+        {snoozeId === t.id && (
+          <View style={s.snooze}>
+            <View style={s.chips}>
+              <Text style={s.repeatLbl}>⏰ أجّلها لـ:</Text>
+              {[['بكرة', 1], ['بعد ٣ أيام', 3], ['الأسبوع الجاي', 7]].map(([l, n]) => (
+                <Pressable key={l} style={s.chip} onPress={() => snooze(t.id, addDays(n))}>
+                  <Text style={s.chipTxt}>{l}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={s.chip} onPress={() => setSnoozeCal((v) => !v)}>
+                <Text style={s.chipTxt}>📅 تاريخ آخر</Text>
+              </Pressable>
+              {rep && (
+                <Pressable style={[s.chip, { backgroundColor: C.peachSoft, borderColor: C.peach }]} onPress={() => stopRepeat(t.id)}>
+                  <Text style={[s.chipTxt, { color: C.peachInk }]}>⏹ إيقاف التكرار</Text>
+                </Pressable>
+              )}
+            </View>
+            {snoozeCal && <Calendar value={t.due} onPick={(ts) => snooze(t.id, ts)} />}
+          </View>
+        )}
+      </View>
+    );
+    if (!o.timeline) return <View key={t.id}>{rowEl}</View>;
+    return (
+      <View key={t.id} style={s.tl}>
+        <View style={s.tlTime}><Text style={s.tlTimeTxt}>{fmtTime(t.time)}</Text></View>
+        <View style={s.tlLine}><View style={s.tlBar} /><View style={s.tlDot} /></View>
+        <View style={s.tlBody}>{rowEl}</View>
+      </View>
+    );
+  };
+
   if (fbUser === undefined) return <SafeAreaView style={s.root} />;
   if (fbEnabled && fbUser === null) return <Login />;
 
+  const themeIcon = mode === 'light' ? '☀️' : mode === 'dark' ? '🌙' : '🌓';
+  const nextMode = mode === 'light' ? 'dark' : mode === 'dark' ? 'auto' : 'light';
+
   return (
     <SafeAreaView style={s.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <Text style={[s.deco, { top: 14, right: 18 }]}>📎</Text>
       <Text style={[s.deco, { top: 12, left: 18 }]}>📋</Text>
       <Text style={[s.deco, { bottom: 10, left: 16 }]}>☕</Text>
@@ -474,83 +535,110 @@ export default function App() {
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.paper}>
-          {editing ? detail : (<>
-          <Text style={s.title}>قائمة المهام</Text>
-          <Text style={s.sub}>
-            {(tasks.length === 0 ? 'ابدأ بإضافة أول مهمة ✨' : `${doneCount} من ${tasks.length} خلصت`) +
-            (sync === 'synced' ? '  ·  ☁️ متزامنة' : sync === 'slow' ? '  ·  ⏳ بتتزامن...' : sync === 'error' ? '  ·  ⚠️ المزامنة واقفة' : '')}
-          </Text>
+          {editing ? detail : (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+              <View style={s.header}>
+                <View style={{ width: 40 }} />
+                <Text style={s.title}>قائمة المهام</Text>
+                <Pressable style={s.themeBtn} onPress={() => setMode(nextMode)}>
+                  <Text style={s.themeTxt}>{themeIcon}</Text>
+                </Pressable>
+              </View>
+              <Text style={s.sub}>
+                {(sync === 'synced' ? '☁️ متزامنة' : sync === 'slow' ? '⏳ بتتزامن...' : sync === 'error' ? '⚠️ المزامنة واقفة' : '') ||
+                  new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </Text>
 
-          {!editing && formBox}
+              <View style={s.stats}>
+                <Ring progress={totalToday ? doneToday / totalToday : 0} label={ar(totalToday ? Math.round((doneToday / totalToday) * 100) : 0) + '٪'} />
+                <View style={s.statsBody}>
+                  <Text style={s.statsMain}>
+                    {totalToday === 0 ? 'مفيش مهام النهارده' : remainingToday === 0 ? '🎉 خلّصت كل مهام النهارده' : `${ar(doneToday)} من ${ar(totalToday)} خلصت النهارده`}
+                  </Text>
+                  <Text style={s.statsSub}>
+                    {bestStreak >= 2 ? `🔥 أطول سلسلة التزام: ${ar(bestStreak)} مرات متتالية` : 'خلّص مهمة متكررة كل مرة وابدأ سلسلة 🔥'}
+                  </Text>
+                </View>
+              </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
-            {sorted.map((t) => {
-              const due = dueLabel(t.due);
-              const pr = PRIORITIES.find((p) => p.key === t.priority);
-              const rep = normRep(t.repeat);
-              return (
-                <View key={t.id}>
-                <View style={s.row}>
-                  <Pressable onPress={() => toggle(t.id)} style={[s.box, t.done && s.boxDone]}>
-                    {t.done && <Text style={s.tick}>✓</Text>}
+              {formBox}
+
+              <View style={s.tabs}>
+                {[['today', 'النهارده'], ['week', 'القادمة'], ['all', 'الكل']].map(([k, l]) => (
+                  <Pressable key={k} style={[s.tab, tab === k && s.tabOn]} onPress={() => { setTab(k); setSnoozeId(null); }}>
+                    <Text style={[s.tabTxt, tab === k && s.tabTxtOn]}>{l}</Text>
                   </Pressable>
-                  <Pressable style={s.rowBody} onPress={() => startEdit(t)}>
-                    <Text style={[s.rowTxt, t.done && s.rowTxtDone]}>{t.title}</Text>
-                    <View style={s.meta}>
-                      <View style={[s.dot, { backgroundColor: pr.color }]} />
-                      <Text style={s.metaTxt}>{pr.label}</Text>
-                      {rep ? <Text style={s.metaTxt}>· 🔁 {repeatLabel(rep)}</Text> : null}
-                      {due && (
-                        <Text style={[s.metaTxt, due.late && !t.done && { color: '#D66' }]}>· {due.text}</Text>
-                      )}
-                      {t.time ? <Text style={s.metaTxt}>· {fmtTime(t.time)}</Text> : null}
-                      {t.remind ? <Text style={s.metaTxt}>· 🔔</Text> : null}
-                      {t.notes ? <Text style={s.metaTxt}>· 📝</Text> : null}
-                    </View>
-                  </Pressable>
-                  <Pressable onPress={() => { setSnoozeId(snoozeId === t.id ? null : t.id); setSnoozeCal(false); }} hitSlop={10}>
-                    <Text style={s.del}>⏰</Text>
-                  </Pressable>
-                  <Pressable onPress={() => confirmRemove(t.id)} hitSlop={10}>
-                    <Text style={s.del}>🗑</Text>
-                  </Pressable>
-                </View>
-                {snoozeId === t.id && (
-                  <View style={s.snooze}>
-                    <View style={s.chips}>
-                      <Text style={s.repeatLbl}>⏰ أجّلها لـ:</Text>
-                      {[['بكرة', 1], ['بعد ٣ أيام', 3], ['الأسبوع الجاي', 7]].map(([l, n]) => (
-                        <Pressable key={l} style={s.chip} onPress={() => snooze(t.id, addDays(n))}>
-                          <Text style={s.chipTxt}>{l}</Text>
-                        </Pressable>
-                      ))}
-                      <Pressable style={s.chip} onPress={() => setSnoozeCal((v) => !v)}>
-                        <Text style={s.chipTxt}>📅 تاريخ آخر</Text>
-                      </Pressable>
-                      {rep && (
-                        <Pressable style={[s.chip, { backgroundColor: C.peachSoft, borderColor: C.peach }]} onPress={() => stopRepeat(t.id)}>
-                          <Text style={[s.chipTxt, { color: '#B5654C' }]}>⏹ إيقاف التكرار</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                    {snoozeCal && <Calendar value={t.due} onPick={(ts) => snooze(t.id, ts)} />}
-                  </View>
-                )}
-                </View>
-              );
-            })}
-            {fbUser && (
-              <Pressable onPress={() => { setTasks([]); logOut(); }} style={s.logout}>
-                <Text style={s.logoutTxt}>تسجيل خروج ({fbUser.email})</Text>
-              </Pressable>
-            )}
-            {doneCount > 0 && (
-              <Pressable onPress={clearDone} style={s.clear}>
-                <Text style={s.clearTxt}>مسح المهام المنتهية</Text>
-              </Pressable>
-            )}
-          </ScrollView>
-          </>)}
+                ))}
+              </View>
+
+              {tab === 'today' && (
+                <>
+                  {overdue.length > 0 && (
+                    <>
+                      <Text style={[s.section, s.sectionLate]}>⚠️ متأخرة ({ar(overdue.length)})</Text>
+                      {overdue.map((t) => renderRow(t))}
+                    </>
+                  )}
+                  {timedToday.length > 0 && (
+                    <>
+                      <Text style={s.section}>🕘 جدول النهارده</Text>
+                      {timedToday.map((t) => renderRow(t, { timeline: true, hideDue: true }))}
+                    </>
+                  )}
+                  {allDayToday.length > 0 && (
+                    <>
+                      <Text style={s.section}>📌 طول اليوم</Text>
+                      {allDayToday.map((t) => renderRow(t, { hideDue: true }))}
+                    </>
+                  )}
+                  {finishedRepeats.length > 0 && (
+                    <>
+                      <Text style={s.section}>✓ خلصتها النهارده</Text>
+                      {finishedRepeats.map((t) => renderRow(t, { finished: true }))}
+                    </>
+                  )}
+                  {overdue.length + todayList.length + finishedRepeats.length === 0 && (
+                    <Text style={s.empty}>مفيش مهام النهارده 🎉{'\n'}ضيف مهمة من فوق</Text>
+                  )}
+                </>
+              )}
+
+              {tab === 'week' && (
+                <>
+                  <WeekStrip
+                    weekStart={weekStart}
+                    selected={selDay}
+                    counts={weekCounts}
+                    onSelect={(d) => { setSelDay(d); setSnoozeId(null); }}
+                    onShift={(n) => setSelDay(shiftDay(selDay, n * 7))}
+                  />
+                  <Text style={s.section}>
+                    {dueLabel(selDay)?.text === 'النهارده' ? 'النهارده' : dueLabel(selDay)?.text === 'بكرة' ? 'بكرة' : DAY_NAMES[new Date(selDay).getDay()] + ' ' + dateText(selDay)}
+                  </Text>
+                  {dayList.map((t) => renderRow(t, { hideDue: true, projected: t.due !== selDay }))}
+                  {dayList.length === 0 && <Text style={s.empty}>مفيش مهام في اليوم ده</Text>}
+                </>
+              )}
+
+              {tab === 'all' && (
+                <>
+                  {sorted.map((t) => renderRow(t))}
+                  {sorted.length === 0 && <Text style={s.empty}>لسه مفيش مهام ✨</Text>}
+                  {doneCount > 0 && (
+                    <Pressable onPress={clearDone} style={s.clear}>
+                      <Text style={s.clearTxt}>مسح المهام المنتهية</Text>
+                    </Pressable>
+                  )}
+                </>
+              )}
+
+              {fbUser && (
+                <Pressable onPress={() => { setTasks([]); logOut(); }} style={s.logout}>
+                  <Text style={s.logoutTxt}>تسجيل خروج ({fbUser.email})</Text>
+                </Pressable>
+              )}
+            </ScrollView>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -558,6 +646,8 @@ export default function App() {
 }
 
 function Login() {
+  const { C, dark } = useTheme();
+  const s = useStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [mode, setMode] = useState('in');
@@ -571,7 +661,7 @@ function Login() {
   };
   return (
     <SafeAreaView style={s.root}>
-      <StatusBar style="dark" />
+      <StatusBar style={dark ? 'light' : 'dark'} />
       <View style={[s.paper, { justifyContent: 'center', marginBottom: 60 }]}>
         <Text style={s.title}>قائمة المهام</Text>
         <Text style={s.sub}>{mode === 'in' ? 'سجّل دخول عشان مهامك تتزامن على كل أجهزتك' : 'اعمل حساب جديد'}</Text>
@@ -579,7 +669,7 @@ function Login() {
           placeholderTextColor={C.muted} autoCapitalize="none" keyboardType="email-address" textAlign="right" />
         <TextInput style={[s.input, { flex: 0 }]} value={pass} onChangeText={setPass} placeholder="كلمة السر" placeholderTextColor={C.muted}
           secureTextEntry textAlign="right" onSubmitEditing={go} />
-        {!!err && <Text style={{ color: '#D66', textAlign: 'center', marginTop: 10 }}>{err}</Text>}
+        {!!err && <Text style={{ color: C.danger, textAlign: 'center', marginTop: 10 }}>{err}</Text>}
         <Pressable onPress={go} style={[s.addBtn, { width: '100%', marginTop: 16, opacity: busy ? 0.6 : 1 }]} disabled={busy}>
           <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{mode === 'in' ? 'دخول' : 'إنشاء حساب'}</Text>
         </Pressable>
@@ -590,83 +680,3 @@ function Login() {
     </SafeAreaView>
   );
 }
-
-const s = StyleSheet.create({
-  editBar: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  editTxt: { fontSize: 13, color: C.ink, fontWeight: '700' },
-  editCancel: { fontSize: 13, color: '#B5654C' },
-  notes: { flex: 0, minHeight: 70, textAlignVertical: 'top' },
-  detailHead: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  detailTitle: { fontSize: 22, fontWeight: '800', color: C.ink },
-  back: { color: C.blue, fontSize: 16, width: 60, textAlign: 'right' },
-  saveBig: { backgroundColor: C.sage, borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
-  saveBigTxt: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  detailActions: { flexDirection: 'row-reverse', gap: 10, marginTop: 10 },
-  actBtn: { flex: 1, backgroundColor: C.sageSoft, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
-  actTxt: { fontSize: 14, color: C.ink },
-  created: { textAlign: 'center', color: C.muted, fontSize: 12, marginTop: 16 },
-  hint: { fontSize: 12, color: C.muted, textAlign: 'right' },
-  snooze: { backgroundColor: C.sageSoft, borderRadius: 16, padding: 10, marginTop: 8, gap: 8 },
-  repeatLbl: { fontSize: 13, color: C.ink, alignSelf: 'center' },
-  logout: { alignSelf: 'center', marginTop: 20 },
-  logoutTxt: { color: C.muted, fontSize: 12 },
-  root: { flex: 1, backgroundColor: C.bg },
-  deco: { position: 'absolute', fontSize: 30, opacity: 0.9 },
-  paper: {
-    flex: 1,
-    backgroundColor: C.paper,
-    margin: 18,
-    marginTop: 44,
-    marginBottom: 46,
-    borderRadius: 36,
-    paddingHorizontal: 18,
-    paddingTop: 20,
-    borderWidth: 3,
-    borderColor: '#fff',
-    shadowColor: '#C9B8AA',
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-  title: { fontSize: 32, fontWeight: '800', color: C.ink, textAlign: 'center' },
-  sub: { textAlign: 'center', color: C.muted, marginTop: 4, marginBottom: 12, fontSize: 14 },
-  addBox: { backgroundColor: C.sageSoft, borderRadius: 20, padding: 12, marginBottom: 10, gap: 8 },
-  addRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
-  input: {
-    minWidth: 0,
-    flex: 1,
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: C.ink,
-    writingDirection: 'rtl',
-  },
-  addBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.sage, alignItems: 'center', justifyContent: 'center' },
-  addBtnTxt: { color: '#fff', fontSize: 24, lineHeight: 28 },
-  chips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
-  chip: { borderWidth: 1, borderColor: C.line, backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
-  chipTxt: { fontSize: 13, color: C.ink },
-  row: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: C.line,
-  },
-  box: { width: 26, height: 26, borderRadius: 7, borderWidth: 2, borderColor: C.muted, alignItems: 'center', justifyContent: 'center' },
-  boxDone: { backgroundColor: C.sage, borderColor: C.sage },
-  tick: { color: '#fff', fontWeight: '800', fontSize: 16 },
-  rowBody: { flex: 1 },
-  rowTxt: { fontSize: 17, color: C.ink, textAlign: 'right', writingDirection: 'rtl' },
-  rowTxtDone: { textDecorationLine: 'line-through', color: C.muted },
-  meta: { flexDirection: 'row-reverse', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 3 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  metaTxt: { fontSize: 12, color: C.muted },
-  del: { fontSize: 18, opacity: 0.7 },
-  clear: { alignSelf: 'center', marginTop: 16, backgroundColor: C.peachSoft, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999 },
-  clearTxt: { color: '#B5654C', fontSize: 14 },
-});
