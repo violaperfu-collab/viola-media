@@ -26,7 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp todo-app/android/app/build/outputs/apk/release/*.apk todo-android.apk
+          cp android/app/build/outputs/apk/release/*.apk ../todo-android.apk
           gh release delete android-latest --cleanup-tag -y || true
-          gh release create android-latest todo-android.apk --prerelease --target "${{ github.sha }}" \
+          gh release create android-latest ../todo-android.apk --prerelease --target "${{ github.sha }}" \
             --title "تطبيق الأندرويد (APK)" --notes "ثبّت الملف todo-android.apk على موبايل أندرويد."
