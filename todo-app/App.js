@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   I18nManager,
   KeyboardAvoidingView,
@@ -14,6 +14,8 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Calendar from './Calendar';
+import { connectSync } from './sync';
 
 // التخطيط ثابت (row-reverse) عشان يطلع عربي صح على أي جهاز
 I18nManager.allowRTL(false);
@@ -51,13 +53,6 @@ const addDays = (n) => {
   d.setDate(d.getDate() + n);
   return d.getTime();
 };
-const DUES = [
-  { label: 'بدون موعد', value: null },
-  { label: 'النهارده', value: () => addDays(0) },
-  { label: 'بكرة', value: () => addDays(1) },
-  { label: 'بعد أسبوع', value: () => addDays(7) },
-];
-
 const dueLabel = (ts) => {
   if (!ts) return null;
   const diff = Math.round((ts - startOfDay(new Date()).getTime()) / 86400000);
@@ -72,13 +67,33 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState('');
   const [priority, setPriority] = useState('low');
-  const [dueIdx, setDueIdx] = useState(0);
+  const [due, setDue] = useState(null);
+  const [showCal, setShowCal] = useState(false);
+  const [sync, setSync] = useState('off'); // off | synced | slow | error
+  const remote = useRef(null);
+  const localRef = useRef([]);
+
+  useEffect(() => { localRef.current = tasks; }, [tasks]);
 
   useEffect(() => {
+    let closed = false;
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => raw && setTasks(JSON.parse(raw)))
       .catch(() => {})
       .finally(() => setLoaded(true));
+    connectSync(
+      (remoteTasks, fromCache, first) => {
+        if (closed) return;
+        if (!fromCache && first && remoteTasks.length === 0 && localRef.current.length) {
+          // أول مرة: ارفع المهام المحفوظة على الجهاز
+          localRef.current.forEach((t) => remote.current?.save(t));
+          return;
+        }
+        if (!fromCache || remoteTasks.length) setTasks(remoteTasks);
+      },
+      (st) => !closed && setSync(st)
+    ).then((r) => { if (closed) r?.close(); else remote.current = r; });
+    return () => { closed = true; remote.current?.close(); };
   }, []);
 
   useEffect(() => {
@@ -88,19 +103,27 @@ export default function App() {
   const add = () => {
     const title = text.trim();
     if (!title) return;
-    const d = DUES[dueIdx].value;
-    setTasks((t) => [
-      { id: Date.now().toString(), title, done: false, priority, due: d ? d() : null },
-      ...t,
-    ]);
+    const t = { id: Date.now().toString(), title, done: false, priority, due };
+    setTasks((all) => [t, ...all]);
+    remote.current?.save(t);
     setText('');
     setPriority('low');
-    setDueIdx(0);
+    setDue(null);
+    setShowCal(false);
   };
 
-  const toggle = (id) => setTasks((t) => t.map((x) => (x.id === id ? { ...x, done: !x.done } : x)));
-  const remove = (id) => setTasks((t) => t.filter((x) => x.id !== id));
-  const clearDone = () => setTasks((t) => t.filter((x) => !x.done));
+  const toggle = (id) => {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const n = { ...t, done: !t.done };
+    setTasks((all) => all.map((x) => (x.id === id ? n : x)));
+    remote.current?.save(n);
+  };
+  const remove = (id) => {
+    setTasks((all) => all.filter((x) => x.id !== id));
+    remote.current?.remove(id);
+  };
+  const clearDone = () => tasks.filter((x) => x.done).forEach((x) => remove(x.id));
 
   const confirmRemove = (id) => {
     if (Platform.OS === 'web') return remove(id);
@@ -133,7 +156,8 @@ export default function App() {
         <View style={s.paper}>
           <Text style={s.title}>قائمة المهام</Text>
           <Text style={s.sub}>
-            {tasks.length === 0 ? 'ابدأ بإضافة أول مهمة ✨' : `${doneCount} من ${tasks.length} خلصت`}
+            {(tasks.length === 0 ? 'ابدأ بإضافة أول مهمة ✨' : `${doneCount} من ${tasks.length} خلصت`) +
+            (sync === 'synced' ? '  ·  ☁️ متزامنة' : sync === 'slow' ? '  ·  ⏳ بتتزامن...' : sync === 'error' ? '  ·  ⚠️ المزامنة واقفة' : '')}
           </Text>
 
           <View style={s.addBox}>
@@ -164,16 +188,29 @@ export default function App() {
               ))}
             </View>
             <View style={s.chips}>
-              {DUES.map((d, i) => (
+              {[
+                { label: 'بدون موعد', v: null },
+                { label: 'النهارده', v: addDays(0) },
+                { label: 'بكرة', v: addDays(1) },
+              ].map((d) => (
                 <Pressable
                   key={d.label}
-                  onPress={() => setDueIdx(i)}
-                  style={[s.chip, dueIdx === i && { backgroundColor: C.blue, borderColor: C.blue }]}
+                  onPress={() => { setDue(d.v); setShowCal(false); }}
+                  style={[s.chip, due === d.v && { backgroundColor: C.blue, borderColor: C.blue }]}
                 >
-                  <Text style={[s.chipTxt, dueIdx === i && { color: '#fff' }]}>{d.label}</Text>
+                  <Text style={[s.chipTxt, due === d.v && { color: '#fff' }]}>{d.label}</Text>
                 </Pressable>
               ))}
+              <Pressable
+                onPress={() => setShowCal((v) => !v)}
+                style={[s.chip, due !== null && due !== addDays(0) && due !== addDays(1) && { backgroundColor: C.blue, borderColor: C.blue }]}
+              >
+                <Text style={[s.chipTxt, due !== null && due !== addDays(0) && due !== addDays(1) && { color: '#fff' }]}>
+                  {'📅 ' + (due !== null && due !== addDays(0) && due !== addDays(1) ? dueLabel(due).text : 'تاريخ آخر')}
+                </Text>
+              </Pressable>
             </View>
+            {showCal && <Calendar value={due} onPick={(ts) => { setDue(ts); setShowCal(false); }} />}
           </View>
 
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
