@@ -12,6 +12,12 @@ export const makeStyles = (C) =>
     header: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
     themeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.sageSoft, alignItems: 'center', justifyContent: 'center' },
     themeTxt: { fontSize: 18 },
+    themes: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+    themeCard: { width: '31.5%', borderRadius: 14, borderWidth: 1.5, paddingVertical: 10, alignItems: 'center', gap: 6 },
+    themeCardOn: { borderWidth: 3 },
+    swatches: { flexDirection: 'row', gap: 3 },
+    swatch: { width: 14, height: 14, borderRadius: 7 },
+    themeName: { fontSize: 12, fontWeight: '700' },
     title: { fontSize: 30, fontWeight: '800', color: C.ink, textAlign: 'center' },
     sub: { textAlign: 'center', color: C.muted, marginTop: 2, marginBottom: 10, fontSize: 13 },
 
@@ -58,7 +64,7 @@ export const makeStyles = (C) =>
     dot: { width: 8, height: 8, borderRadius: 4 },
     metaTxt: { fontSize: 12, color: C.muted },
     fire: { fontSize: 12, color: C.peachInk, fontWeight: '700' },
-    del: { fontSize: 18, opacity: 0.7 },
+    del: { fontSize: 14, padding: 5, borderRadius: 10, backgroundColor: C.sageSoft, overflow: 'hidden' },
     snooze: { backgroundColor: C.sageSoft, borderRadius: 16, padding: 10, marginTop: 8, gap: 8 },
 
     // أجندة اليوم

@@ -17,7 +17,7 @@ import Calendar from './Calendar';
 import TimePicker, { fmtTime } from './TimePicker';
 import Ring from './Ring';
 import WeekStrip from './WeekStrip';
-import { ThemeProvider, useTheme, useStyles } from './theme';
+import { ThemeProvider, useTheme, useStyles, THEMES, AUTO } from './theme';
 import { makeStyles } from './styles';
 import {
   PRIORITIES, ar, startOfDay, addDays, shiftDay, weekStartOf, DAY_NAMES, DAY_ORDER, normRep, nextOccurrence,
@@ -43,7 +43,8 @@ export default function App() {
 }
 
 function Main() {
-  const { C, dark, mode, setMode } = useTheme();
+  const { C, dark, themeId, theme, setTheme } = useTheme();
+  const [showThemes, setShowThemes] = useState(false);
   const s = useStyles(makeStyles);
   const [tab, setTab] = useState('today'); // today | week | all
   const [selDay, setSelDay] = useState(addDays(1));
@@ -522,16 +523,14 @@ function Main() {
   if (fbUser === undefined) return <SafeAreaView style={s.root} />;
   if (fbEnabled && fbUser === null) return <Login />;
 
-  const themeIcon = mode === 'light' ? '☀️' : mode === 'dark' ? '🌙' : '🌓';
-  const nextMode = mode === 'light' ? 'dark' : mode === 'dark' ? 'auto' : 'light';
 
   return (
     <SafeAreaView style={s.root}>
       <StatusBar style={dark ? 'light' : 'dark'} />
-      <Text style={[s.deco, { top: 14, right: 18 }]}>📎</Text>
-      <Text style={[s.deco, { top: 12, left: 18 }]}>📋</Text>
-      <Text style={[s.deco, { bottom: 10, left: 16 }]}>☕</Text>
-      <Text style={[s.deco, { bottom: 10, right: 16 }]}>🪴</Text>
+      <Text style={[s.deco, { top: 14, right: 18 }]}>{theme.deco[0]}</Text>
+      <Text style={[s.deco, { top: 12, left: 18 }]}>{theme.deco[1]}</Text>
+      <Text style={[s.deco, { bottom: 10, left: 16 }]}>{theme.deco[2]}</Text>
+      <Text style={[s.deco, { bottom: 10, right: 16 }]}>{theme.deco[3]}</Text>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={s.paper}>
@@ -540,10 +539,28 @@ function Main() {
               <View style={s.header}>
                 <View style={{ width: 40 }} />
                 <Text style={s.title}>قائمة المهام</Text>
-                <Pressable style={s.themeBtn} onPress={() => setMode(nextMode)}>
-                  <Text style={s.themeTxt}>{themeIcon}</Text>
+                <Pressable style={s.themeBtn} onPress={() => setShowThemes((v) => !v)}>
+                  <Text style={s.themeTxt}>🎨</Text>
                 </Pressable>
               </View>
+              {showThemes && (
+                <View style={s.themes}>
+                  {[...THEMES, { ...AUTO, palette: C }].map((t) => (
+                    <Pressable
+                      key={t.id}
+                      onPress={() => { setTheme(t.id); setShowThemes(false); }}
+                      style={[s.themeCard, { backgroundColor: t.palette.paper, borderColor: themeId === t.id ? t.palette.sage : t.palette.line }, themeId === t.id && s.themeCardOn]}
+                    >
+                      <View style={s.swatches}>
+                        {[t.palette.sage, t.palette.peach, t.palette.blue, t.palette.gold].map((c, k) => (
+                          <View key={k} style={[s.swatch, { backgroundColor: c }]} />
+                        ))}
+                      </View>
+                      <Text style={[s.themeName, { color: t.palette.ink }]}>{t.id === 'auto' ? '🌓 ' : ''}{t.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
               <Text style={s.sub}>
                 {(sync === 'synced' ? '☁️ متزامنة' : sync === 'slow' ? '⏳ بتتزامن...' : sync === 'error' ? '⚠️ المزامنة واقفة' : '') ||
                   new Date().toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })}
