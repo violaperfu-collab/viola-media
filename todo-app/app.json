@@ -6,8 +6,17 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F7EFE8",
-    "ios": { "supportsTablet": true },
-    "android": { "package": "com.violamedia.todoapp" },
-    "web": { "bundler": "metro" }
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.violamedia.todoapp"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-notifications"
+    ]
   }
 }

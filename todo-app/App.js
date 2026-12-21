@@ -15,6 +15,9 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Calendar from './Calendar';
+import TimePicker, { fmtTime } from './TimePicker';
+import { ensurePermission, scheduleAll } from './notify';
+import { fireTime } from './reminder';
 import { connectSync } from './sync';
 import { fbEnabled, watchAuth, logIn, signUp, logOut, authMessage } from './firebaseSync';
 
@@ -110,6 +113,9 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [repMode, setRepMode] = useState('none'); // none | daily | weekly | monthly
   const [repDays, setRepDays] = useState([]);
+  const [time, setTime] = useState(null); // 'HH:MM' أو null
+  const [showTime, setShowTime] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [snoozeId, setSnoozeId] = useState(null);
   const [snoozeCal, setSnoozeCal] = useState(false);
   const [sync, setSync] = useState('off'); // off | synced | slow | error
@@ -147,6 +153,14 @@ export default function App() {
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)).catch(() => {});
   }, [tasks, loaded]);
 
+  useEffect(() => { ensurePermission(false); }, []);
+  useEffect(() => { if (loaded) scheduleAll(tasks); }, [tasks, loaded]);
+
+  const resetForm = () => {
+    setText(''); setPriority('low'); setDue(null); setTime(null);
+    setRepMode('none'); setRepDays([]); setShowCal(false); setShowTime(false); setEditingId(null);
+  };
+
   const add = () => {
     const title = text.trim();
     if (!title) return;
@@ -155,16 +169,31 @@ export default function App() {
     else if (repMode === 'weekly' && repDays.length) rep = { type: 'weekly', days: repDays };
     else if (repMode === 'monthly') rep = { type: 'monthly', day: new Date(due ?? addDays(0)).getDate() };
     let dueTs = due;
-    if (rep && due === null) dueTs = rep.type === 'weekly' ? nextOccurrence(rep, addDays(0) - 86400000) : addDays(0);
-    const t = { id: Date.now().toString(), title, done: false, priority, due: dueTs, repeat: rep };
-    setTasks((all) => [t, ...all]);
-    remote.current?.save(t);
-    setText('');
-    setPriority('low');
-    setDue(null);
-    setRepMode('none');
-    setRepDays([]);
-    setShowCal(false);
+    if (dueTs === null && (rep || time)) {
+      dueTs = rep && rep.type === 'weekly' ? nextOccurrence(rep, addDays(0) - 86400000) : addDays(0);
+    }
+    const fields = { title, priority, due: dueTs, time: dueTs === null ? null : time, repeat: rep };
+    if (editingId) {
+      patch(editingId, fields);
+    } else {
+      const t = { id: Date.now().toString(), done: false, ...fields };
+      setTasks((all) => [t, ...all]);
+      remote.current?.save(t);
+    }
+    if (dueTs !== null) ensurePermission(true);
+    resetForm();
+  };
+
+  const startEdit = (t) => {
+    const r = normRep(t.repeat);
+    setEditingId(t.id);
+    setText(t.title);
+    setPriority(t.priority);
+    setDue(t.due);
+    setTime(t.time ?? null);
+    setRepMode(r ? r.type : 'none');
+    setRepDays(r && r.type === 'weekly' ? r.days : []);
+    setShowCal(false); setShowTime(false); setSnoozeId(null);
   };
 
   const toggle = (id) => {
@@ -205,7 +234,7 @@ export default function App() {
     return [...tasks].sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       if (rank[a.priority] !== rank[b.priority]) return rank[a.priority] - rank[b.priority];
-      return (a.due ?? Infinity) - (b.due ?? Infinity);
+      return (a.due ? fireTime({ ...a, time: a.time || '00:00' }) : Infinity) - (b.due ? fireTime({ ...b, time: b.time || '00:00' }) : Infinity);
     });
   }, [tasks]);
 
@@ -231,6 +260,12 @@ export default function App() {
           </Text>
 
           <View style={s.addBox}>
+            {editingId && (
+              <View style={s.editBar}>
+                <Text style={s.editTxt}>✏️ بتعدّل المهمة</Text>
+                <Pressable onPress={resetForm}><Text style={s.editCancel}>إلغاء</Text></Pressable>
+              </View>
+            )}
             <View style={s.addRow}>
               <TextInput
                 style={s.input}
@@ -243,7 +278,7 @@ export default function App() {
                 textAlign="right"
               />
               <Pressable style={s.addBtn} onPress={add}>
-                <Text style={s.addBtnTxt}>＋</Text>
+                <Text style={s.addBtnTxt}>{editingId ? '✓' : '＋'}</Text>
               </Pressable>
             </View>
             <View style={s.chips}>
@@ -280,6 +315,22 @@ export default function App() {
                 </Text>
               </Pressable>
             </View>
+            <View style={s.chips}>
+              <Text style={s.repeatLbl}>🕘 الساعة:</Text>
+              <Pressable
+                onPress={() => { setTime(null); setShowTime(false); }}
+                style={[s.chip, time === null && { backgroundColor: C.blue, borderColor: C.blue }]}
+              >
+                <Text style={[s.chipTxt, time === null && { color: '#fff' }]}>بدون ساعة</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => { if (time === null) { setTime('09:00'); setShowTime(true); } else setShowTime((v) => !v); }}
+                style={[s.chip, time !== null && { backgroundColor: C.blue, borderColor: C.blue }]}
+              >
+                <Text style={[s.chipTxt, time !== null && { color: '#fff' }]}>{time !== null ? fmtTime(time) : 'اختر ساعة'}</Text>
+              </Pressable>
+            </View>
+            {showTime && time !== null && <TimePicker value={time} onChange={setTime} />}
             <View style={s.chips}>
               <Text style={s.repeatLbl}>🔁 تكرار:</Text>
               {[['none', 'بدون'], ['daily', 'يوميًا'], ['weekly', 'أسبوعيًا'], ['monthly', 'شهريًا']].map(([k, l]) => (
@@ -334,8 +385,12 @@ export default function App() {
                       {due && (
                         <Text style={[s.metaTxt, due.late && !t.done && { color: '#D66' }]}>· {due.text}</Text>
                       )}
+                      {t.time ? <Text style={s.metaTxt}>· {fmtTime(t.time)}</Text> : null}
                     </View>
                   </View>
+                  <Pressable onPress={() => startEdit(t)} hitSlop={10}>
+                    <Text style={s.del}>✏️</Text>
+                  </Pressable>
                   <Pressable onPress={() => { setSnoozeId(snoozeId === t.id ? null : t.id); setSnoozeCal(false); }} hitSlop={10}>
                     <Text style={s.del}>⏰</Text>
                   </Pressable>
@@ -419,6 +474,9 @@ function Login() {
 }
 
 const s = StyleSheet.create({
+  editBar: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
+  editTxt: { fontSize: 13, color: C.ink, fontWeight: '700' },
+  editCancel: { fontSize: 13, color: '#B5654C' },
   hint: { fontSize: 12, color: C.muted, textAlign: 'right' },
   snooze: { backgroundColor: C.sageSoft, borderRadius: 16, padding: 10, marginTop: 8, gap: 8 },
   repeatLbl: { fontSize: 13, color: C.ink, alignSelf: 'center' },
