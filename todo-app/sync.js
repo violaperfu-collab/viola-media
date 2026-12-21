@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 
 import { connectFirebase } from './firebaseSync';
 
-export async function connectSync(onTasks, onState, uid) {
+export async function connectSync(onTasks, onState, uid, onInbox) {
   if (uid) return connectFirebase(uid, onTasks, onState);
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.claude?.use) {
     return null;
@@ -26,10 +26,19 @@ export async function connectSync(onTasks, onState, uid) {
       },
       () => onState('error')
     );
+    // صندوق وارد: مهام بتتحط من برّه، الصفحة بتنقلها لمهامك وتمسحها من الصندوق
+    const inbox = db.collection('inbox');
+    const unsubInbox = inbox.onSnapshot(
+      (snap) =>
+        snap.docs.forEach((d) =>
+          onInbox && onInbox(d.data(), d.id, () => inbox.doc(d.id).delete().catch(() => {}), (t) => coll.doc(t.id).set(t))
+        ),
+      () => {}
+    );
     return {
       save: (t) => coll.doc(t.id).set(t).catch(() => onState('error')),
       remove: (id2) => coll.doc(id2).delete().catch(() => onState('error')),
-      close: () => { clearTimeout(timer); unsub(); },
+      close: () => { clearTimeout(timer); unsub(); unsubInbox(); },
     };
   } catch (e) {
     return null;

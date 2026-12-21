@@ -115,6 +115,7 @@ export default function App() {
   const [repDays, setRepDays] = useState([]);
   const [time, setTime] = useState(null); // 'HH:MM' أو null
   const [showTime, setShowTime] = useState(false);
+  const [notes, setNotes] = useState('');
   const [remMode, setRemMode] = useState('none'); // none | 0 | 15 | 60 | 1440 | custom
   const [remDay, setRemDay] = useState(null);
   const [remTime, setRemTime] = useState('09:00');
@@ -148,7 +149,8 @@ export default function App() {
         if (!fromCache || remoteTasks.length) setTasks(remoteTasks);
       },
       (st) => !closed && setSync(st),
-      fbUser ? fbUser.uid : null
+      fbUser ? fbUser.uid : null,
+      (d, id, done, save) => !closed && importInbox(d, id, done, save)
     ).then((r) => { if (closed) r?.close(); else remote.current = r; });
     return () => { closed = true; remote.current?.close(); remote.current = null; };
   }, [fbUser]);
@@ -157,11 +159,35 @@ export default function App() {
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)).catch(() => {});
   }, [tasks, loaded]);
 
+  const processed = useRef(new Set());
+  // مهام بتتبعت من برّه (مثلًا من Claude) في مجموعة inbox، بنحوّلها لمهام عادية
+  const importInbox = (d, docId, done, save) => {
+    if (processed.current.has(docId)) return;
+    processed.current.add(docId);
+    const title = String(d.title || '').trim();
+    if (!title) { done(); return; }
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d.due || '');
+    const day = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : null;
+    const time = day !== null && /^\d{2}:\d{2}$/.test(d.time || '') ? d.time : null;
+    let remind = null;
+    if (typeof d.remindMin === 'number' && time) remind = { type: 'offset', min: d.remindMin };
+    else if (d.remindAt && Number.isFinite(new Date(d.remindAt).getTime())) remind = { type: 'custom', at: new Date(d.remindAt).getTime() };
+    const r = d.repeat;
+    const repeat = r && (r.type === 'daily' || (r.type === 'weekly' && Array.isArray(r.days) && r.days.length) || (r.type === 'monthly' && r.day >= 1 && r.day <= 31)) ? r : null;
+    const t = {
+      id: 'i_' + docId, created: Date.now(), title, done: false,
+      priority: ['high', 'mid', 'low'].includes(d.priority) ? d.priority : 'low',
+      due: day, time, notes: String(d.notes || ''), repeat, remind,
+    };
+    setTasks((all) => (all.some((x) => x.id === t.id) ? all : [t, ...all]));
+    Promise.resolve(save(t)).then(done).catch(() => {});
+  };
+
   useEffect(() => { ensurePermission(false); }, []);
   useEffect(() => { if (loaded) scheduleAll(tasks); }, [tasks, loaded]);
 
   const resetForm = () => {
-    setText(''); setPriority('low'); setDue(null); setTime(null);
+    setText(''); setNotes(''); setPriority('low'); setDue(null); setTime(null);
     setRepMode('none'); setRepDays([]); setShowCal(false); setShowTime(false); setEditingId(null);
     setRemMode('none'); setRemDay(null); setRemTime('09:00'); setShowRemCal(false);
   };
@@ -185,11 +211,11 @@ export default function App() {
       const [rh, rm] = remTime.split(':').map(Number);
       remind = { type: 'custom', at: day + (rh * 60 + rm) * 60000 };
     }
-    const fields = { title, priority, due: dueTs, time: tm, repeat: rep, remind };
+    const fields = { title, priority, due: dueTs, time: tm, repeat: rep, remind, notes: notes.trim() };
     if (editingId) {
       patch(editingId, fields);
     } else {
-      const t = { id: Date.now().toString(), done: false, ...fields };
+      const t = { id: Date.now().toString(), created: Date.now(), done: false, ...fields };
       setTasks((all) => [t, ...all]);
       remote.current?.save(t);
     }
@@ -201,6 +227,7 @@ export default function App() {
     const r = normRep(t.repeat);
     setEditingId(t.id);
     setText(t.title);
+    setNotes(t.notes || '');
     setPriority(t.priority);
     setDue(t.due);
     setTime(t.time ?? null);
@@ -260,32 +287,10 @@ export default function App() {
 
   const doneCount = tasks.filter((t) => t.done).length;
 
-  if (fbUser === undefined) return <SafeAreaView style={s.root} />;
-  if (fbEnabled && fbUser === null) return <Login />;
+  const editing = editingId ? tasks.find((x) => x.id === editingId) : null;
 
-  return (
-    <SafeAreaView style={s.root}>
-      <StatusBar style="dark" />
-      <Text style={[s.deco, { top: 14, right: 18 }]}>📎</Text>
-      <Text style={[s.deco, { top: 12, left: 18 }]}>📋</Text>
-      <Text style={[s.deco, { bottom: 10, left: 16 }]}>☕</Text>
-      <Text style={[s.deco, { bottom: 10, right: 16 }]}>🪴</Text>
-
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={s.paper}>
-          <Text style={s.title}>قائمة المهام</Text>
-          <Text style={s.sub}>
-            {(tasks.length === 0 ? 'ابدأ بإضافة أول مهمة ✨' : `${doneCount} من ${tasks.length} خلصت`) +
-            (sync === 'synced' ? '  ·  ☁️ متزامنة' : sync === 'slow' ? '  ·  ⏳ بتتزامن...' : sync === 'error' ? '  ·  ⚠️ المزامنة واقفة' : '')}
-          </Text>
-
+  const formBox = (
           <View style={s.addBox}>
-            {editingId && (
-              <View style={s.editBar}>
-                <Text style={s.editTxt}>✏️ بتعدّل المهمة</Text>
-                <Pressable onPress={resetForm}><Text style={s.editCancel}>إلغاء</Text></Pressable>
-              </View>
-            )}
             <View style={s.addRow}>
               <TextInput
                 style={s.input}
@@ -301,6 +306,17 @@ export default function App() {
                 <Text style={s.addBtnTxt}>{editingId ? '✓' : '＋'}</Text>
               </Pressable>
             </View>
+            {editing && (
+              <TextInput
+                style={[s.input, s.notes]}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder="ملاحظات وتفاصيل (اختياري)..."
+                placeholderTextColor={C.muted}
+                multiline
+                textAlign="right"
+              />
+            )}
             <View style={s.chips}>
               {PRIORITIES.map((p) => (
                 <Pressable
@@ -415,6 +431,57 @@ export default function App() {
             )}
             {showCal && <Calendar value={due} onPick={(ts) => { setDue(ts); setShowCal(false); }} />}
           </View>
+  );
+
+  const created = editing ? (editing.created || (Number(editing.id) > 1e12 ? Number(editing.id) : null)) : null;
+  const detail = editing ? (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+      <View style={s.detailHead}>
+        <Pressable onPress={resetForm} hitSlop={10}><Text style={s.back}>رجوع ›</Text></Pressable>
+        <Text style={s.detailTitle}>تفاصيل المهمة</Text>
+        <View style={{ width: 60 }} />
+      </View>
+      {formBox}
+      <Pressable style={s.saveBig} onPress={add}>
+        <Text style={s.saveBigTxt}>💾 حفظ التعديلات</Text>
+      </Pressable>
+      <View style={s.detailActions}>
+        <Pressable style={s.actBtn} onPress={() => { toggle(editing.id); resetForm(); }}>
+          <Text style={s.actTxt}>
+            {editing.done ? '↩ رجّعها غير منتهية' : normRep(editing.repeat) ? '✓ خلصت (للميعاد الجاي)' : '✓ علّمها خلصت'}
+          </Text>
+        </Pressable>
+        <Pressable style={[s.actBtn, { backgroundColor: C.peachSoft }]} onPress={() => { confirmRemove(editing.id); resetForm(); }}>
+          <Text style={[s.actTxt, { color: '#B5654C' }]}>🗑 حذف</Text>
+        </Pressable>
+      </View>
+      {created ? (
+        <Text style={s.created}>اتضافت: {new Date(created).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+      ) : null}
+    </ScrollView>
+  ) : null;
+
+  if (fbUser === undefined) return <SafeAreaView style={s.root} />;
+  if (fbEnabled && fbUser === null) return <Login />;
+
+  return (
+    <SafeAreaView style={s.root}>
+      <StatusBar style="dark" />
+      <Text style={[s.deco, { top: 14, right: 18 }]}>📎</Text>
+      <Text style={[s.deco, { top: 12, left: 18 }]}>📋</Text>
+      <Text style={[s.deco, { bottom: 10, left: 16 }]}>☕</Text>
+      <Text style={[s.deco, { bottom: 10, right: 16 }]}>🪴</Text>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.paper}>
+          {editing ? detail : (<>
+          <Text style={s.title}>قائمة المهام</Text>
+          <Text style={s.sub}>
+            {(tasks.length === 0 ? 'ابدأ بإضافة أول مهمة ✨' : `${doneCount} من ${tasks.length} خلصت`) +
+            (sync === 'synced' ? '  ·  ☁️ متزامنة' : sync === 'slow' ? '  ·  ⏳ بتتزامن...' : sync === 'error' ? '  ·  ⚠️ المزامنة واقفة' : '')}
+          </Text>
+
+          {!editing && formBox}
 
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
             {sorted.map((t) => {
@@ -427,7 +494,7 @@ export default function App() {
                   <Pressable onPress={() => toggle(t.id)} style={[s.box, t.done && s.boxDone]}>
                     {t.done && <Text style={s.tick}>✓</Text>}
                   </Pressable>
-                  <View style={s.rowBody}>
+                  <Pressable style={s.rowBody} onPress={() => startEdit(t)}>
                     <Text style={[s.rowTxt, t.done && s.rowTxtDone]}>{t.title}</Text>
                     <View style={s.meta}>
                       <View style={[s.dot, { backgroundColor: pr.color }]} />
@@ -438,10 +505,8 @@ export default function App() {
                       )}
                       {t.time ? <Text style={s.metaTxt}>· {fmtTime(t.time)}</Text> : null}
                       {t.remind ? <Text style={s.metaTxt}>· 🔔</Text> : null}
+                      {t.notes ? <Text style={s.metaTxt}>· 📝</Text> : null}
                     </View>
-                  </View>
-                  <Pressable onPress={() => startEdit(t)} hitSlop={10}>
-                    <Text style={s.del}>✏️</Text>
                   </Pressable>
                   <Pressable onPress={() => { setSnoozeId(snoozeId === t.id ? null : t.id); setSnoozeCal(false); }} hitSlop={10}>
                     <Text style={s.del}>⏰</Text>
@@ -485,6 +550,7 @@ export default function App() {
               </Pressable>
             )}
           </ScrollView>
+          </>)}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -529,6 +595,16 @@ const s = StyleSheet.create({
   editBar: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   editTxt: { fontSize: 13, color: C.ink, fontWeight: '700' },
   editCancel: { fontSize: 13, color: '#B5654C' },
+  notes: { flex: 0, minHeight: 70, textAlignVertical: 'top' },
+  detailHead: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  detailTitle: { fontSize: 22, fontWeight: '800', color: C.ink },
+  back: { color: C.blue, fontSize: 16, width: 60, textAlign: 'right' },
+  saveBig: { backgroundColor: C.sage, borderRadius: 16, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
+  saveBigTxt: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  detailActions: { flexDirection: 'row-reverse', gap: 10, marginTop: 10 },
+  actBtn: { flex: 1, backgroundColor: C.sageSoft, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  actTxt: { fontSize: 14, color: C.ink },
+  created: { textAlign: 'center', color: C.muted, fontSize: 12, marginTop: 16 },
   hint: { fontSize: 12, color: C.muted, textAlign: 'right' },
   snooze: { backgroundColor: C.sageSoft, borderRadius: 16, padding: 10, marginTop: 8, gap: 8 },
   repeatLbl: { fontSize: 13, color: C.ink, alignSelf: 'center' },

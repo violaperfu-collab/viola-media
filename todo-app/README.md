@@ -29,3 +29,12 @@ cd todo-app && npm install && npx expo start
 - **Build Windows app** ← نزّل `todo-windows-installer` ← شغّل الـ .exe.
 
 سجّل دخول بنفس الإيميل في الاتنين والمهام هتتزامن.
+
+## إضافة مهام من Claude (صندوق الوارد)
+النسخة الويب على claude.ai بتقرأ المجموعة `inbox` في قاعدة بيانات الصفحة. أي مستند يتكتب فيها بيتحول لمهمة عادية في قائمتك لما تفتح الصفحة، وبعدين بيتمسح من الصندوق.
+
+حقول المستند (كلها اختيارية ما عدا `title`):
+`title`, `priority` (high/mid/low), `due` ("2026-12-25"), `time` ("17:30" ومحتاج due),
+`notes`, `remindMin` (عدد دقايق قبل الميعاد، ومحتاج time), `remindAt` ("2026-12-25T09:00"),
+`repeat` ({type:"daily"} أو {type:"weekly",days:[6,0]} أو {type:"monthly",day:15}).
+مفيش تنبيه غير لو `remindMin` أو `remindAt` اتحددوا.
