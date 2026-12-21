@@ -7,6 +7,7 @@ on:
 jobs:
   exe:
     runs-on: windows-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,3 +31,12 @@ jobs:
         with:
           name: todo-windows-installer
           path: desktop/dist/*.exe
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp desktop/dist/*.exe todo-windows-setup.exe
+          gh release delete windows-latest --cleanup-tag -y || true
+          gh release create windows-latest todo-windows-setup.exe --prerelease --target "${{ github.sha }}" \
+            --title "برنامج ويندوز" --notes "شغّل الملف todo-windows-setup.exe لتثبيت البرنامج."
