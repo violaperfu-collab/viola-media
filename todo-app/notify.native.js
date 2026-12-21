@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { fireTime } from './reminder';
+import { fireTime, reminderBody } from './reminder';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -31,14 +31,14 @@ export async function scheduleAll(tasks) {
     await Notifications.cancelAllScheduledNotificationsAsync();
     const now = Date.now();
     const list = tasks
-      .filter((t) => !t.done && t.due)
+      .filter((t) => !t.done)
       .map((t) => ({ t, at: fireTime(t) }))
-      .filter((x) => x.at > now)
+      .filter((x) => x.at != null && x.at > now)
       .sort((a, b) => a.at - b.at)
       .slice(0, 60);
     for (const { t, at } of list) {
       await Notifications.scheduleNotificationAsync({
-        content: { title: '⏰ ' + t.title, body: t.time ? 'ميعاد مهمتك دلوقتي' : 'مهمة النهارده' },
+        content: { title: '⏰ ' + t.title, body: reminderBody(t) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId: 'tasks' },
       });
     }

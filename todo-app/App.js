@@ -17,7 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Calendar from './Calendar';
 import TimePicker, { fmtTime } from './TimePicker';
 import { ensurePermission, scheduleAll } from './notify';
-import { fireTime } from './reminder';
+import { dueMs, shiftRemind, hmOf } from './reminder';
 import { connectSync } from './sync';
 import { fbEnabled, watchAuth, logIn, signUp, logOut, authMessage } from './firebaseSync';
 
@@ -115,6 +115,10 @@ export default function App() {
   const [repDays, setRepDays] = useState([]);
   const [time, setTime] = useState(null); // 'HH:MM' أو null
   const [showTime, setShowTime] = useState(false);
+  const [remMode, setRemMode] = useState('none'); // none | 0 | 15 | 60 | 1440 | custom
+  const [remDay, setRemDay] = useState(null);
+  const [remTime, setRemTime] = useState('09:00');
+  const [showRemCal, setShowRemCal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [snoozeId, setSnoozeId] = useState(null);
   const [snoozeCal, setSnoozeCal] = useState(false);
@@ -159,6 +163,7 @@ export default function App() {
   const resetForm = () => {
     setText(''); setPriority('low'); setDue(null); setTime(null);
     setRepMode('none'); setRepDays([]); setShowCal(false); setShowTime(false); setEditingId(null);
+    setRemMode('none'); setRemDay(null); setRemTime('09:00'); setShowRemCal(false);
   };
 
   const add = () => {
@@ -172,7 +177,15 @@ export default function App() {
     if (dueTs === null && (rep || time)) {
       dueTs = rep && rep.type === 'weekly' ? nextOccurrence(rep, addDays(0) - 86400000) : addDays(0);
     }
-    const fields = { title, priority, due: dueTs, time: dueTs === null ? null : time, repeat: rep };
+    const tm = dueTs === null ? null : time;
+    let remind = null;
+    if (['0', '15', '60', '1440'].includes(remMode) && tm) remind = { type: 'offset', min: Number(remMode) };
+    else if (remMode === 'custom') {
+      const day = remDay ?? dueTs ?? addDays(0);
+      const [rh, rm] = remTime.split(':').map(Number);
+      remind = { type: 'custom', at: day + (rh * 60 + rm) * 60000 };
+    }
+    const fields = { title, priority, due: dueTs, time: tm, repeat: rep, remind };
     if (editingId) {
       patch(editingId, fields);
     } else {
@@ -180,7 +193,7 @@ export default function App() {
       setTasks((all) => [t, ...all]);
       remote.current?.save(t);
     }
-    if (dueTs !== null) ensurePermission(true);
+    if (remind) ensurePermission(true);
     resetForm();
   };
 
@@ -193,6 +206,11 @@ export default function App() {
     setTime(t.time ?? null);
     setRepMode(r ? r.type : 'none');
     setRepDays(r && r.type === 'weekly' ? r.days : []);
+    const rm = t.remind;
+    setRemMode(!rm ? 'none' : rm.type === 'offset' ? String(rm.min) : 'custom');
+    setRemDay(rm?.type === 'custom' ? startOfDay(rm.at).getTime() : null);
+    setRemTime(rm?.type === 'custom' ? hmOf(rm.at) : '09:00');
+    setShowRemCal(false);
     setShowCal(false); setShowTime(false); setSnoozeId(null);
   };
 
@@ -200,9 +218,11 @@ export default function App() {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
     // مهمة متكررة: لما تخلص تتنقل لأقرب ميعاد جاي وتفضل غير منتهية
-    const n = normRep(t.repeat) && !t.done
-      ? { ...t, done: false, due: nextOccurrence(t.repeat, Math.max(t.due ?? 0, addDays(0))) }
-      : { ...t, done: !t.done };
+    let n;
+    if (normRep(t.repeat) && !t.done) {
+      const nd = nextOccurrence(t.repeat, Math.max(t.due ?? 0, addDays(0)));
+      n = { ...t, done: false, due: nd, remind: shiftRemind(t, nd) };
+    } else n = { ...t, done: !t.done };
     setTasks((all) => all.map((x) => (x.id === id ? n : x)));
     remote.current?.save(n);
   };
@@ -213,7 +233,7 @@ export default function App() {
     setTasks((all) => all.map((x) => (x.id === id ? n : x)));
     remote.current?.save(n);
   };
-  const snooze = (id, ts) => { patch(id, { due: ts, done: false }); setSnoozeId(null); setSnoozeCal(false); };
+  const snooze = (id, ts) => { patch(id, { due: ts, done: false, remind: shiftRemind(tasks.find((x) => x.id === id) || {}, ts) }); setSnoozeId(null); setSnoozeCal(false); };
   const stopRepeat = (id) => { patch(id, { repeat: null }); setSnoozeId(null); };
   const remove = (id) => {
     setTasks((all) => all.filter((x) => x.id !== id));
@@ -234,7 +254,7 @@ export default function App() {
     return [...tasks].sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       if (rank[a.priority] !== rank[b.priority]) return rank[a.priority] - rank[b.priority];
-      return (a.due ? fireTime({ ...a, time: a.time || '00:00' }) : Infinity) - (b.due ? fireTime({ ...b, time: b.time || '00:00' }) : Infinity);
+      return (dueMs(a) ?? Infinity) - (dueMs(b) ?? Infinity);
     });
   }, [tasks]);
 
@@ -332,6 +352,37 @@ export default function App() {
             </View>
             {showTime && time !== null && <TimePicker value={time} onChange={setTime} />}
             <View style={s.chips}>
+              <Text style={s.repeatLbl}>🔔 تنبيه:</Text>
+              {[
+                ['none', 'بدون تنبيه', false],
+                ['0', 'عند الميعاد', true],
+                ['15', 'قبلها ١٥ دقيقة', true],
+                ['60', 'قبلها ساعة', true],
+                ['1440', 'قبلها يوم', true],
+                ['custom', 'وقت أختاره', false],
+              ].filter(([, , needsTime]) => !needsTime || time !== null).map(([k, l]) => (
+                <Pressable
+                  key={k}
+                  onPress={() => { setRemMode(k); if (k === 'custom' && remDay === null) setRemDay(due ?? addDays(0)); setShowRemCal(false); }}
+                  style={[s.chip, remMode === k && { backgroundColor: C.gold, borderColor: C.gold }]}
+                >
+                  <Text style={[s.chipTxt, remMode === k && { color: '#fff' }]}>{l}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {time === null && remMode === 'none' && (
+              <Text style={s.hint}>مفيش تنبيه إلا لو اخترته. اختار ساعة للمهمة عشان تظهر خيارات "قبلها".</Text>
+            )}
+            {remMode === 'custom' && (
+              <View style={{ gap: 8 }}>
+                <Pressable style={[s.chip, { alignSelf: 'flex-end' }]} onPress={() => setShowRemCal((v) => !v)}>
+                  <Text style={s.chipTxt}>📅 يوم التنبيه: {dueLabel(remDay ?? addDays(0))?.text === 'متأخرة' ? new Date(remDay).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' }) : dueLabel(remDay ?? addDays(0))?.text}</Text>
+                </Pressable>
+                {showRemCal && <Calendar value={remDay} onPick={(ts) => { setRemDay(ts); setShowRemCal(false); }} />}
+                <TimePicker value={remTime} onChange={setRemTime} />
+              </View>
+            )}
+            <View style={s.chips}>
               <Text style={s.repeatLbl}>🔁 تكرار:</Text>
               {[['none', 'بدون'], ['daily', 'يوميًا'], ['weekly', 'أسبوعيًا'], ['monthly', 'شهريًا']].map(([k, l]) => (
                 <Pressable
@@ -386,6 +437,7 @@ export default function App() {
                         <Text style={[s.metaTxt, due.late && !t.done && { color: '#D66' }]}>· {due.text}</Text>
                       )}
                       {t.time ? <Text style={s.metaTxt}>· {fmtTime(t.time)}</Text> : null}
+                      {t.remind ? <Text style={s.metaTxt}>· 🔔</Text> : null}
                     </View>
                   </View>
                   <Pressable onPress={() => startEdit(t)} hitSlop={10}>

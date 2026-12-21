@@ -1,4 +1,4 @@
-import { fireTime } from './reminder';
+import { fireTime, reminderBody } from './reminder';
 
 let timers = [];
 
@@ -21,11 +21,12 @@ export async function scheduleAll(tasks) {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     const now = Date.now();
     tasks.forEach((t) => {
-      if (t.done || !t.due) return;
-      const delay = fireTime(t) - now;
+      const at = fireTime(t);
+      if (t.done || at == null) return;
+      const delay = at - now;
       if (delay <= 0 || delay > 2147483647) return;
       timers.push(setTimeout(() => {
-        try { new Notification('⏰ ' + t.title, { body: t.time ? 'ميعاد مهمتك دلوقتي' : 'مهمة النهارده' }); } catch (e) {}
+        try { new Notification('⏰ ' + t.title, { body: reminderBody(t) }); } catch (e) {}
       }, delay));
     });
   } catch (e) {}
