@@ -1,18 +1,17 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { initializeApp } from 'firebase/app';
-import {
-  getAuth, initializeAuth, getReactNativePersistence, onAuthStateChanged,
-  signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut,
-} from 'firebase/auth';
-import { getFirestore, initializeFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { firebaseConfig } from './firebaseConfig';
 
 export const fbEnabled = !!firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('PASTE');
 
 let auth = null;
 let db = null;
+let A = null, F = null;
 if (fbEnabled) {
+  A = require('firebase/auth'); F = require('firebase/firestore');
+  const { initializeApp } = require('firebase/app');
+  const { getAuth, initializeAuth, getReactNativePersistence } = A;
+  const { getFirestore, initializeFirestore } = F;
   const app = initializeApp(firebaseConfig);
   if (Platform.OS === 'web') {
     auth = getAuth(app);
@@ -23,10 +22,10 @@ if (fbEnabled) {
   }
 }
 
-export const watchAuth = (cb) => onAuthStateChanged(auth, cb);
-export const logIn = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
-export const signUp = (email, pass) => createUserWithEmailAndPassword(auth, email, pass);
-export const logOut = () => signOut(auth);
+export const watchAuth = (cb) => A.onAuthStateChanged(auth, cb);
+export const logIn = (email, pass) => A.signInWithEmailAndPassword(auth, email, pass);
+export const signUp = (email, pass) => A.createUserWithEmailAndPassword(auth, email, pass);
+export const logOut = () => A.signOut(auth);
 
 export function authMessage(e) {
   const c = e?.code || '';
@@ -40,9 +39,9 @@ export function authMessage(e) {
 }
 
 export function connectFirebase(uid, onTasks, onState) {
-  const coll = collection(db, 'users', uid, 'tasks');
+  const coll = F.collection(db, 'users', uid, 'tasks');
   let first = true;
-  const unsub = onSnapshot(
+  const unsub = F.onSnapshot(
     coll,
     (snap) => {
       onTasks(snap.docs.map((d) => d.data()), snap.metadata.fromCache, first);
@@ -52,8 +51,8 @@ export function connectFirebase(uid, onTasks, onState) {
     () => onState('error')
   );
   return {
-    save: (t) => setDoc(doc(coll, t.id), t).catch(() => onState('error')),
-    remove: (id) => deleteDoc(doc(coll, id)).catch(() => onState('error')),
+    save: (t) => F.setDoc(F.doc(coll, t.id), t).catch(() => onState('error')),
+    remove: (id) => F.deleteDoc(F.doc(coll, id)).catch(() => onState('error')),
     close: unsub,
   };
 }

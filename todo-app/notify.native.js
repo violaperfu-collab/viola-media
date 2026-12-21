@@ -2,11 +2,13 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { fireTime, reminderBody } from './reminder';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true, shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true, shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
+    }),
+  });
+} catch (e) {}
 
 export async function ensurePermission() {
   try {

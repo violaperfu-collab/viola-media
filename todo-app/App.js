@@ -34,11 +34,29 @@ I18nManager.forceRTL(false);
 
 const STORAGE_KEY = 'todo-tasks-v1';
 
+class Boundary extends React.Component {
+  state = { err: null };
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    if (this.state.err) {
+      return (
+        <View style={{ flex: 1, padding: 24, paddingTop: 60, backgroundColor: '#fff' }}>
+          <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 10 }}>حصل خطأ في التطبيق</Text>
+          <Text selectable style={{ fontSize: 13 }}>{String(this.state.err?.stack || this.state.err)}</Text>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <ThemeProvider>
-      <Main />
-    </ThemeProvider>
+    <Boundary>
+      <ThemeProvider>
+        <Main />
+      </ThemeProvider>
+    </Boundary>
   );
 }
 
