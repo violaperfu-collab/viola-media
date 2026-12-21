@@ -16,6 +16,7 @@ import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Calendar from './Calendar';
 import { connectSync } from './sync';
+import { fbEnabled, watchAuth, logIn, signUp, logOut, authMessage } from './firebaseSync';
 
 // التخطيط ثابت (row-reverse) عشان يطلع عربي صح على أي جهاز
 I18nManager.allowRTL(false);
@@ -71,11 +72,14 @@ export default function App() {
   const [showCal, setShowCal] = useState(false);
   const [sync, setSync] = useState('off'); // off | synced | slow | error
   const remote = useRef(null);
+  const [fbUser, setFbUser] = useState(fbEnabled ? undefined : null); // undefined=جاري التحميل
+  useEffect(() => (fbEnabled ? watchAuth(setFbUser) : undefined), []);
   const localRef = useRef([]);
 
   useEffect(() => { localRef.current = tasks; }, [tasks]);
 
   useEffect(() => {
+    if (fbUser === undefined || (fbEnabled && fbUser === null)) return undefined;
     let closed = false;
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => raw && setTasks(JSON.parse(raw)))
@@ -91,10 +95,11 @@ export default function App() {
         }
         if (!fromCache || remoteTasks.length) setTasks(remoteTasks);
       },
-      (st) => !closed && setSync(st)
+      (st) => !closed && setSync(st),
+      fbUser ? fbUser.uid : null
     ).then((r) => { if (closed) r?.close(); else remote.current = r; });
-    return () => { closed = true; remote.current?.close(); };
-  }, []);
+    return () => { closed = true; remote.current?.close(); remote.current = null; };
+  }, [fbUser]);
 
   useEffect(() => {
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)).catch(() => {});
@@ -143,6 +148,9 @@ export default function App() {
   }, [tasks]);
 
   const doneCount = tasks.filter((t) => t.done).length;
+
+  if (fbUser === undefined) return <SafeAreaView style={s.root} />;
+  if (fbEnabled && fbUser === null) return <Login />;
 
   return (
     <SafeAreaView style={s.root}>
@@ -238,6 +246,11 @@ export default function App() {
                 </View>
               );
             })}
+            {fbUser && (
+              <Pressable onPress={() => { setTasks([]); logOut(); }} style={s.logout}>
+                <Text style={s.logoutTxt}>تسجيل خروج ({fbUser.email})</Text>
+              </Pressable>
+            )}
             {doneCount > 0 && (
               <Pressable onPress={clearDone} style={s.clear}>
                 <Text style={s.clearTxt}>مسح المهام المنتهية</Text>
@@ -250,7 +263,43 @@ export default function App() {
   );
 }
 
+function Login() {
+  const [email, setEmail] = useState('');
+  const [pass, setPass] = useState('');
+  const [mode, setMode] = useState('in');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setErr(''); setBusy(true);
+    try { await (mode === 'in' ? logIn : signUp)(email.trim(), pass); }
+    catch (e) { setErr(authMessage(e)); }
+    setBusy(false);
+  };
+  return (
+    <SafeAreaView style={s.root}>
+      <StatusBar style="dark" />
+      <View style={[s.paper, { justifyContent: 'center', marginBottom: 60 }]}>
+        <Text style={s.title}>قائمة المهام</Text>
+        <Text style={s.sub}>{mode === 'in' ? 'سجّل دخول عشان مهامك تتزامن على كل أجهزتك' : 'اعمل حساب جديد'}</Text>
+        <TextInput style={[s.input, { flex: 0, marginBottom: 10 }]} value={email} onChangeText={setEmail} placeholder="الإيميل"
+          placeholderTextColor={C.muted} autoCapitalize="none" keyboardType="email-address" textAlign="right" />
+        <TextInput style={[s.input, { flex: 0 }]} value={pass} onChangeText={setPass} placeholder="كلمة السر" placeholderTextColor={C.muted}
+          secureTextEntry textAlign="right" onSubmitEditing={go} />
+        {!!err && <Text style={{ color: '#D66', textAlign: 'center', marginTop: 10 }}>{err}</Text>}
+        <Pressable onPress={go} style={[s.addBtn, { width: '100%', marginTop: 16, opacity: busy ? 0.6 : 1 }]} disabled={busy}>
+          <Text style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{mode === 'in' ? 'دخول' : 'إنشاء حساب'}</Text>
+        </Pressable>
+        <Pressable onPress={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(''); }} style={{ marginTop: 16 }}>
+          <Text style={{ color: C.blue, textAlign: 'center' }}>{mode === 'in' ? 'معنديش حساب؟ سجّل' : 'عندي حساب؟ دخول'}</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
 const s = StyleSheet.create({
+  logout: { alignSelf: 'center', marginTop: 20 },
+  logoutTxt: { color: C.muted, fontSize: 12 },
   root: { flex: 1, backgroundColor: C.bg },
   deco: { position: 'absolute', fontSize: 30, opacity: 0.9 },
   paper: {

@@ -3,7 +3,10 @@
 // على تطبيق الموبايل الأصلي (Expo Go) مفيش مزامنة، وبيحفظ على الجهاز بس.
 import { Platform } from 'react-native';
 
-export async function connectSync(onTasks, onState) {
+import { connectFirebase } from './firebaseSync';
+
+export async function connectSync(onTasks, onState, uid) {
+  if (uid) return connectFirebase(uid, onTasks, onState);
   if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.claude?.use) {
     return null;
   }

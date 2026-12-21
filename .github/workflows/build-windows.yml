@@ -1,0 +1,32 @@
+name: Build Windows app
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/inspiring-dijkstra-cy7bu7]
+    paths: ['todo-app/**', 'desktop/**']
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build web export
+        working-directory: todo-app
+        run: |
+          npm install --no-audit --no-fund
+          npx expo export --platform web
+      - name: Copy into desktop
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp -r todo-app/dist/* desktop/app/
+      - name: Package exe
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: todo-windows-installer
+          path: desktop/dist/*.exe
