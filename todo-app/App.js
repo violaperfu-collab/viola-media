@@ -54,6 +54,20 @@ const addDays = (n) => {
   d.setDate(d.getDate() + n);
   return d.getTime();
 };
+const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5]; // الأسبوع يبدأ من السبت
+// أقرب يوم مطابق لأيام التكرار بعد التاريخ (from) مباشرة
+const nextOccurrence = (days, from) => {
+  const d = new Date(from);
+  for (let i = 0; i < 8; i++) {
+    d.setDate(d.getDate() + 1);
+    if (days.includes(d.getDay())) return startOfDay(d).getTime();
+  }
+  return null;
+};
+const repeatLabel = (days) =>
+  'كل ' + DAY_ORDER.filter((d) => days.includes(d)).map((d) => DAY_NAMES[d]).join(' و');
+
 const dueLabel = (ts) => {
   if (!ts) return null;
   const diff = Math.round((ts - startOfDay(new Date()).getTime()) / 86400000);
@@ -70,6 +84,7 @@ export default function App() {
   const [priority, setPriority] = useState('low');
   const [due, setDue] = useState(null);
   const [showCal, setShowCal] = useState(false);
+  const [repeat, setRepeat] = useState([]);
   const [sync, setSync] = useState('off'); // off | synced | slow | error
   const remote = useRef(null);
   const [fbUser, setFbUser] = useState(fbEnabled ? undefined : null); // undefined=جاري التحميل
@@ -108,19 +123,24 @@ export default function App() {
   const add = () => {
     const title = text.trim();
     if (!title) return;
-    const t = { id: Date.now().toString(), title, done: false, priority, due };
+    const dueTs = due === null && repeat.length ? nextOccurrence(repeat, addDays(0) - 86400000) : due;
+    const t = { id: Date.now().toString(), title, done: false, priority, due: dueTs, repeat: repeat.length ? repeat : null };
     setTasks((all) => [t, ...all]);
     remote.current?.save(t);
     setText('');
     setPriority('low');
     setDue(null);
+    setRepeat([]);
     setShowCal(false);
   };
 
   const toggle = (id) => {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
-    const n = { ...t, done: !t.done };
+    // مهمة متكررة: لما تخلص تتنقل لأقرب ميعاد جاي وتفضل غير منتهية
+    const n = t.repeat?.length && !t.done
+      ? { ...t, done: false, due: nextOccurrence(t.repeat, Math.max(t.due ?? 0, addDays(0))) }
+      : { ...t, done: !t.done };
     setTasks((all) => all.map((x) => (x.id === id ? n : x)));
     remote.current?.save(n);
   };
@@ -218,6 +238,21 @@ export default function App() {
                 </Text>
               </Pressable>
             </View>
+            <View style={s.chips}>
+              <Text style={s.repeatLbl}>🔁 تكرار:</Text>
+              {DAY_ORDER.map((d) => {
+                const on = repeat.includes(d);
+                return (
+                  <Pressable
+                    key={d}
+                    onPress={() => setRepeat((r) => (on ? r.filter((x) => x !== d) : [...r, d]))}
+                    style={[s.chip, on && { backgroundColor: C.peach, borderColor: C.peach }]}
+                  >
+                    <Text style={[s.chipTxt, on && { color: '#fff' }]}>{DAY_NAMES[d]}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             {showCal && <Calendar value={due} onPick={(ts) => { setDue(ts); setShowCal(false); }} />}
           </View>
 
@@ -235,6 +270,7 @@ export default function App() {
                     <View style={s.meta}>
                       <View style={[s.dot, { backgroundColor: pr.color }]} />
                       <Text style={s.metaTxt}>{pr.label}</Text>
+                      {t.repeat?.length ? <Text style={s.metaTxt}>· 🔁 {repeatLabel(t.repeat)}</Text> : null}
                       {due && (
                         <Text style={[s.metaTxt, due.late && !t.done && { color: '#D66' }]}>· {due.text}</Text>
                       )}
@@ -298,6 +334,7 @@ function Login() {
 }
 
 const s = StyleSheet.create({
+  repeatLbl: { fontSize: 13, color: C.ink, alignSelf: 'center' },
   logout: { alignSelf: 'center', marginTop: 20 },
   logoutTxt: { color: C.muted, fontSize: 12 },
   root: { flex: 1, backgroundColor: C.bg },
