@@ -56,17 +56,41 @@ const addDays = (n) => {
 };
 const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const DAY_ORDER = [6, 0, 1, 2, 3, 4, 5]; // الأسبوع يبدأ من السبت
-// أقرب يوم مطابق لأيام التكرار بعد التاريخ (from) مباشرة
-const nextOccurrence = (days, from) => {
+// التكرار: {type:'daily'} | {type:'weekly', days:[..]} | {type:'monthly', day:N}
+// (النسخ القديمة كانت بتحفظ مصفوفة أيام بس، بنحوّلها هنا)
+const normRep = (r) => (!r ? null : Array.isArray(r) ? (r.length ? { type: 'weekly', days: r } : null) : r);
+// أقرب ميعاد جاي بعد التاريخ (from) مباشرة
+const nextOccurrence = (rep, from) => {
+  const r = normRep(rep);
+  if (!r) return null;
   const d = new Date(from);
-  for (let i = 0; i < 8; i++) {
+  if (r.type === 'daily') {
     d.setDate(d.getDate() + 1);
-    if (days.includes(d.getDay())) return startOfDay(d).getTime();
+    return startOfDay(d).getTime();
+  }
+  if (r.type === 'weekly') {
+    for (let i = 0; i < 8; i++) {
+      d.setDate(d.getDate() + 1);
+      if (r.days.includes(d.getDay())) return startOfDay(d).getTime();
+    }
+    return null;
+  }
+  for (let i = 0; i < 3; i++) {
+    const y = d.getFullYear();
+    const m = d.getMonth() + i;
+    const dim = new Date(y, m + 1, 0).getDate();
+    const c = new Date(y, m, Math.min(r.day, dim)); // شهر أقصر من اليوم؟ آخر يوم فيه
+    if (c.getTime() > from) return c.getTime();
   }
   return null;
 };
-const repeatLabel = (days) =>
-  'كل ' + DAY_ORDER.filter((d) => days.includes(d)).map((d) => DAY_NAMES[d]).join(' و');
+const repeatLabel = (rep) => {
+  const r = normRep(rep);
+  if (!r) return '';
+  if (r.type === 'daily') return 'كل يوم';
+  if (r.type === 'monthly') return `كل شهر (يوم ${r.day})`;
+  return 'كل ' + DAY_ORDER.filter((d) => r.days.includes(d)).map((d) => DAY_NAMES[d]).join(' و');
+};
 
 const dueLabel = (ts) => {
   if (!ts) return null;
@@ -84,7 +108,10 @@ export default function App() {
   const [priority, setPriority] = useState('low');
   const [due, setDue] = useState(null);
   const [showCal, setShowCal] = useState(false);
-  const [repeat, setRepeat] = useState([]);
+  const [repMode, setRepMode] = useState('none'); // none | daily | weekly | monthly
+  const [repDays, setRepDays] = useState([]);
+  const [snoozeId, setSnoozeId] = useState(null);
+  const [snoozeCal, setSnoozeCal] = useState(false);
   const [sync, setSync] = useState('off'); // off | synced | slow | error
   const remote = useRef(null);
   const [fbUser, setFbUser] = useState(fbEnabled ? undefined : null); // undefined=جاري التحميل
@@ -123,14 +150,20 @@ export default function App() {
   const add = () => {
     const title = text.trim();
     if (!title) return;
-    const dueTs = due === null && repeat.length ? nextOccurrence(repeat, addDays(0) - 86400000) : due;
-    const t = { id: Date.now().toString(), title, done: false, priority, due: dueTs, repeat: repeat.length ? repeat : null };
+    let rep = null;
+    if (repMode === 'daily') rep = { type: 'daily' };
+    else if (repMode === 'weekly' && repDays.length) rep = { type: 'weekly', days: repDays };
+    else if (repMode === 'monthly') rep = { type: 'monthly', day: new Date(due ?? addDays(0)).getDate() };
+    let dueTs = due;
+    if (rep && due === null) dueTs = rep.type === 'weekly' ? nextOccurrence(rep, addDays(0) - 86400000) : addDays(0);
+    const t = { id: Date.now().toString(), title, done: false, priority, due: dueTs, repeat: rep };
     setTasks((all) => [t, ...all]);
     remote.current?.save(t);
     setText('');
     setPriority('low');
     setDue(null);
-    setRepeat([]);
+    setRepMode('none');
+    setRepDays([]);
     setShowCal(false);
   };
 
@@ -138,12 +171,21 @@ export default function App() {
     const t = tasks.find((x) => x.id === id);
     if (!t) return;
     // مهمة متكررة: لما تخلص تتنقل لأقرب ميعاد جاي وتفضل غير منتهية
-    const n = t.repeat?.length && !t.done
+    const n = normRep(t.repeat) && !t.done
       ? { ...t, done: false, due: nextOccurrence(t.repeat, Math.max(t.due ?? 0, addDays(0))) }
       : { ...t, done: !t.done };
     setTasks((all) => all.map((x) => (x.id === id ? n : x)));
     remote.current?.save(n);
   };
+  const patch = (id, changes) => {
+    const t = tasks.find((x) => x.id === id);
+    if (!t) return;
+    const n = { ...t, ...changes };
+    setTasks((all) => all.map((x) => (x.id === id ? n : x)));
+    remote.current?.save(n);
+  };
+  const snooze = (id, ts) => { patch(id, { due: ts, done: false }); setSnoozeId(null); setSnoozeCal(false); };
+  const stopRepeat = (id) => { patch(id, { repeat: null }); setSnoozeId(null); };
   const remove = (id) => {
     setTasks((all) => all.filter((x) => x.id !== id));
     remote.current?.remove(id);
@@ -240,19 +282,35 @@ export default function App() {
             </View>
             <View style={s.chips}>
               <Text style={s.repeatLbl}>🔁 تكرار:</Text>
-              {DAY_ORDER.map((d) => {
-                const on = repeat.includes(d);
-                return (
-                  <Pressable
-                    key={d}
-                    onPress={() => setRepeat((r) => (on ? r.filter((x) => x !== d) : [...r, d]))}
-                    style={[s.chip, on && { backgroundColor: C.peach, borderColor: C.peach }]}
-                  >
-                    <Text style={[s.chipTxt, on && { color: '#fff' }]}>{DAY_NAMES[d]}</Text>
-                  </Pressable>
-                );
-              })}
+              {[['none', 'بدون'], ['daily', 'يوميًا'], ['weekly', 'أسبوعيًا'], ['monthly', 'شهريًا']].map(([k, l]) => (
+                <Pressable
+                  key={k}
+                  onPress={() => setRepMode(k)}
+                  style={[s.chip, repMode === k && { backgroundColor: C.peach, borderColor: C.peach }]}
+                >
+                  <Text style={[s.chipTxt, repMode === k && { color: '#fff' }]}>{l}</Text>
+                </Pressable>
+              ))}
             </View>
+            {repMode === 'weekly' && (
+              <View style={s.chips}>
+                {DAY_ORDER.map((d) => {
+                  const on = repDays.includes(d);
+                  return (
+                    <Pressable
+                      key={d}
+                      onPress={() => setRepDays((r) => (on ? r.filter((x) => x !== d) : [...r, d]))}
+                      style={[s.chip, on && { backgroundColor: C.peach, borderColor: C.peach }]}
+                    >
+                      <Text style={[s.chipTxt, on && { color: '#fff' }]}>{DAY_NAMES[d]}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+            {repMode === 'monthly' && (
+              <Text style={s.hint}>هتتكرر كل شهر في نفس يوم الموعد ({new Date(due ?? addDays(0)).getDate()})</Text>
+            )}
             {showCal && <Calendar value={due} onPick={(ts) => { setDue(ts); setShowCal(false); }} />}
           </View>
 
@@ -260,8 +318,10 @@ export default function App() {
             {sorted.map((t) => {
               const due = dueLabel(t.due);
               const pr = PRIORITIES.find((p) => p.key === t.priority);
+              const rep = normRep(t.repeat);
               return (
-                <View key={t.id} style={s.row}>
+                <View key={t.id}>
+                <View style={s.row}>
                   <Pressable onPress={() => toggle(t.id)} style={[s.box, t.done && s.boxDone]}>
                     {t.done && <Text style={s.tick}>✓</Text>}
                   </Pressable>
@@ -270,15 +330,40 @@ export default function App() {
                     <View style={s.meta}>
                       <View style={[s.dot, { backgroundColor: pr.color }]} />
                       <Text style={s.metaTxt}>{pr.label}</Text>
-                      {t.repeat?.length ? <Text style={s.metaTxt}>· 🔁 {repeatLabel(t.repeat)}</Text> : null}
+                      {rep ? <Text style={s.metaTxt}>· 🔁 {repeatLabel(rep)}</Text> : null}
                       {due && (
                         <Text style={[s.metaTxt, due.late && !t.done && { color: '#D66' }]}>· {due.text}</Text>
                       )}
                     </View>
                   </View>
+                  <Pressable onPress={() => { setSnoozeId(snoozeId === t.id ? null : t.id); setSnoozeCal(false); }} hitSlop={10}>
+                    <Text style={s.del}>⏰</Text>
+                  </Pressable>
                   <Pressable onPress={() => confirmRemove(t.id)} hitSlop={10}>
                     <Text style={s.del}>🗑</Text>
                   </Pressable>
+                </View>
+                {snoozeId === t.id && (
+                  <View style={s.snooze}>
+                    <View style={s.chips}>
+                      <Text style={s.repeatLbl}>⏰ أجّلها لـ:</Text>
+                      {[['بكرة', 1], ['بعد ٣ أيام', 3], ['الأسبوع الجاي', 7]].map(([l, n]) => (
+                        <Pressable key={l} style={s.chip} onPress={() => snooze(t.id, addDays(n))}>
+                          <Text style={s.chipTxt}>{l}</Text>
+                        </Pressable>
+                      ))}
+                      <Pressable style={s.chip} onPress={() => setSnoozeCal((v) => !v)}>
+                        <Text style={s.chipTxt}>📅 تاريخ آخر</Text>
+                      </Pressable>
+                      {rep && (
+                        <Pressable style={[s.chip, { backgroundColor: C.peachSoft, borderColor: C.peach }]} onPress={() => stopRepeat(t.id)}>
+                          <Text style={[s.chipTxt, { color: '#B5654C' }]}>⏹ إيقاف التكرار</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                    {snoozeCal && <Calendar value={t.due} onPick={(ts) => snooze(t.id, ts)} />}
+                  </View>
+                )}
                 </View>
               );
             })}
@@ -334,6 +419,8 @@ function Login() {
 }
 
 const s = StyleSheet.create({
+  hint: { fontSize: 12, color: C.muted, textAlign: 'right' },
+  snooze: { backgroundColor: C.sageSoft, borderRadius: 16, padding: 10, marginTop: 8, gap: 8 },
   repeatLbl: { fontSize: 13, color: C.ink, alignSelf: 'center' },
   logout: { alignSelf: 'center', marginTop: 20 },
   logoutTxt: { color: C.muted, fontSize: 12 },
@@ -390,7 +477,7 @@ const s = StyleSheet.create({
   rowBody: { flex: 1 },
   rowTxt: { fontSize: 17, color: C.ink, textAlign: 'right', writingDirection: 'rtl' },
   rowTxtDone: { textDecorationLine: 'line-through', color: C.muted },
-  meta: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, marginTop: 3 },
+  meta: { flexDirection: 'row-reverse', alignItems: 'center', flexWrap: 'wrap', gap: 5, marginTop: 3 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   metaTxt: { fontSize: 12, color: C.muted },
   del: { fontSize: 18, opacity: 0.7 },
