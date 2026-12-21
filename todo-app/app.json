@@ -10,15 +10,21 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.violamedia.todoapp"
+      "package": "com.violamedia.todoapp",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundColor": "#F7C8BE"
+      }
     },
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-notifications",
       "expo-asset",
       "expo-font"
-    ]
+    ],
+    "icon": "./assets/icon.png"
   }
 }

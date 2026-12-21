@@ -27,7 +27,7 @@ function serve() {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   await serve();
-  const win = new BrowserWindow({ width: 460, height: 820, minWidth: 360, title: 'قائمة المهام', backgroundColor: '#F7EFE8' });
+  const win = new BrowserWindow({ width: 460, height: 820, minWidth: 360, title: 'قائمة المهام', backgroundColor: '#F7EFE8', icon: require('path').join(__dirname, 'build', 'icon.png') });
   win.loadURL(`http://localhost:${PORT}/`);
 });
 app.on('window-all-closed', () => app.quit());

@@ -4,13 +4,28 @@
   "description": "قائمة المهام",
   "main": "main.js",
   "author": "violaperfu",
-  "scripts": { "start": "electron .", "dist": "electron-builder --win --x64" },
-  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
   "build": {
     "appId": "com.violamedia.todo",
     "productName": "قائمة المهام",
-    "files": ["main.js", "app/**/*"],
-    "win": { "target": "nsis" },
-    "nsis": { "oneClick": true, "perMachine": false }
+    "files": [
+      "main.js",
+      "app/**/*", "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
   }
 }
