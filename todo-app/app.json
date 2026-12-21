@@ -2,7 +2,7 @@
   "expo": {
     "name": "قائمة المهام",
     "slug": "todo-app",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F7EFE8",
@@ -13,8 +13,9 @@
       "package": "com.violamedia.todoapp",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
-        "backgroundColor": "#F7C8BE"
-      }
+        "backgroundColor": "#1C2040"
+      },
+      "versionCode": 3
     },
     "web": {
       "bundler": "metro",
