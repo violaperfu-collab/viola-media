@@ -1,5 +1,9 @@
 name: Emulator test
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/inspiring-dijkstra-cy7bu7]
+    paths: ["scripts/emu-test.sh", ".github/workflows/emu-test.yml"]
 jobs:
   emu:
     runs-on: ubuntu-latest
