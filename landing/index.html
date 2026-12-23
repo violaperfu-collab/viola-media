@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عطور فيولا</title>
+<meta name="description" content="عطور متعتقة من فيولا. أكتر من 30 تركيبة، ومع كل طلب 2 تستر مجانًا. اطلب على واتساب.">
+<meta name="theme-color" content="#081743">
+<link rel="icon" href="img/mark.png">
+<link rel="preload" href="fonts/amiri-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">روح للمحتوى</a>
+
+<header class="opening" id="top">
+  <nav class="menu" aria-label="القائمة">
+    <a class="home" href="#top" aria-label="فيولا، أول الصفحة"><img src="img/logo.png" width="292" height="312" alt="Viola Perfumes"></a>
+    <a href="#aging">التعتيق</a>
+    <a href="#scents">التركيبات</a>
+    <a href="#order">الطلب</a>
+  </nav>
+  <img class="scene" src="img/scene.webp" width="975" height="698" fetchpriority="high" alt="زجاجة عطر فيولا الشفافة بليبل كحلي، جنبها علبتها الكحلي ووردة زرقا على قماش حرير">
+  <div class="pitch">
+    <h1>عطر متعتق،<br>ومعاه 2 تستر مجانًا</h1>
+    <p>بنسيب التركيبة ترتاح لحد ما مكوناتها تستقر وتتمازج، وبعدها نعبّيها ونبعتهالك.</p>
+    <a class="btn" data-wa href="https://wa.me/201034467018">اطلب على واتساب</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="aging" id="aging">
+  <div class="words">
+    <h2>التعتيق يعني وقت</h2>
+    <p>في الأول كل مكوّن بيبقى لوحده. مع الوقت المكونات بتدخل في بعض وتبقى ريحة واحدة.</p>
+    <div class="time">
+      <label for="t">حرّك الوقت</label>
+      <input id="t" type="range" min="0" max="100" value="100" aria-describedby="state">
+      <div class="ends" aria-hidden="true"><span>أول الخلط</span><span>بعد التعتيق</span></div>
+      <output id="state" for="t">المكونات اتمازجت</output>
+    </div>
+  </div>
+  <figure>
+    <canvas id="blend" width="640" height="860" role="img" aria-label="رسم لزجاجة جواها ٣ ألوان منفصلة بتختلط ببعض مع الوقت"></canvas>
+    <figcaption>رسم توضيحي للفكرة، مش صورة للتركيبة.</figcaption>
+  </figure>
+</section>
+
+<section class="why">
+  <img src="img/box.webp" width="310" height="505" loading="lazy" alt="علبة فيولا الكحلي وعليها اللوجو والوردة بخطوط فضي">
+  <div>
+    <h2>هتفرق معاك في إيه؟</h2>
+    <dl>
+      <div><dt>ريحة أهدى</dt><dd>وأكتر توازن.</dd></div>
+      <div><dt>مكونات متناغمة</dt><dd>مش كل واحدة لوحدها.</dd></div>
+      <div><dt>ثبات</dt><dd>تحس بيه على جلدك.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="scents" id="scents">
+  <div class="head">
+    <h2>اختار عطرك</h2>
+    <p>دي 9 من أكتر من 30 تركيبة. علّم على اللي عاجبك، والرسالة هتتكتب لوحدها.</p>
+  </div>
+  <form id="pick">
+    <fieldset>
+      <legend class="vh">التركيبات</legend>
+      <label><input type="checkbox" value="مضاوي"><span>مضاوي</span></label>
+      <label><input type="checkbox" value="إنفكتوس"><span>إنفكتوس</span></label>
+      <label><input type="checkbox" value="سوفاج"><span>سوفاج</span></label>
+      <label><input type="checkbox" value="الثائر"><span>الثائر</span></label>
+      <label><input type="checkbox" value="خمرة"><span>خمرة</span></label>
+      <label><input type="checkbox" value="خمرة قهوة"><span>خمرة قهوة</span></label>
+      <label><input type="checkbox" value="خمرة دخان"><span>خمرة دخان</span></label>
+      <label><input type="checkbox" value="40 عقدة"><span>40 عقدة</span></label>
+      <label><input type="checkbox" value="Stronger With You"><span lang="en" dir="ltr">Stronger With You</span></label>
+    </fieldset>
+    <div class="note">
+      <h3>رسالتك</h3>
+      <p id="msg" aria-live="polite">أهلًا فيولا، ممكن أعرف التركيبات المتاحة والأسعار والتوصيل؟</p>
+      <a class="btn" data-wa href="https://wa.me/201034467018">افتح الرسالة في واتساب</a>
+      <small>تقدر تعدّل الرسالة قبل ما تبعتها.</small>
+    </div>
+  </form>
+</section>
+
+<section class="gift">
+  <p class="two" aria-hidden="true">2</p>
+  <div>
+    <h2>تستر هدية مع كل طلب</h2>
+    <p>عطرك يوصلك ومعاه 2 تستر مجانًا، تجرّبهم على جلدك براحتك.</p>
+  </div>
+</section>
+
+<section class="pack">
+  <img src="img/bottle.webp" width="587" height="658" loading="lazy" alt="زجاجة فيولا من قريب وجنبها وردة زرقا">
+  <div>
+    <h2>الوردة على كل زجاجة</h2>
+    <p>زجاج شفاف وغطا أسود، وليبل كحلي عليه وردة فيولا.</p>
+  </div>
+</section>
+
+<section class="how" id="order">
+  <h2>الطلب كله على واتساب</h2>
+  <ol>
+    <li><b>اختار</b> تركيبة أو أكتر من القايمة.</li>
+    <li><b>ابعت</b> الرسالة الجاهزة واسأل عن السعر والتوصيل.</li>
+    <li><b>أكّد</b> طلبك في نفس المحادثة.</li>
+  </ol>
+</section>
+
+<section class="ask">
+  <h2>أسئلة قبل ما تطلب</h2>
+  <div>
+    <details open><summary>إزاي أختار الأنسب ليا؟</summary><p>ابعت لنا على واتساب الروايح اللي بتحبها، ونقولك الأنسب ليك.</p></details>
+    <details><summary>التركيبة اللي بدوّر عليها مش في القايمة؟</summary><p>القايمة هنا فيها 9 أسماء بس، وعندنا أكتر من 30. اسأل عنها بالاسم.</p></details>
+    <details><summary>التستر عليه فلوس؟</summary><p>لأ، الـ2 تستر هدية مع الطلب.</p></details>
+  </div>
+</section>
+
+</main>
+
+<footer class="end">
+  <img src="img/logo.png" width="292" height="312" loading="lazy" alt="Viola Perfumes">
+  <div>
+    <h2>جاهز تختار؟</h2>
+    <a class="btn" data-wa href="https://wa.me/201034467018">اطلب على واتساب</a>
+    <p>أو كلّمنا على <a class="tel" dir="ltr" href="tel:+201034467018">01034467018</a></p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

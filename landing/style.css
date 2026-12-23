@@ -1,0 +1,108 @@
+@font-face{font-family:Amiri;font-weight:700;font-display:swap;src:url(fonts/amiri-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Amiri;font-weight:700;font-display:swap;src:url(fonts/amiri-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Amiri;font-weight:400;font-display:swap;src:url(fonts/amiri-latin-400-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Amiri;font-weight:400;font-display:swap;src:url(fonts/amiri-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Cairo;font-weight:200 1000;font-display:swap;src:url(fonts/cairo-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:Cairo;font-weight:200 1000;font-display:swap;src:url(fonts/cairo-arabic-wght-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}
+
+/* Colors come from the label, the silver foil and the flower's stamens. */
+:root{--night:#050c2b;--label:#0a1c50;--blue:#17358a;--foil:#dfe4ee;--mist:#aebad6;--stamen:#e9c9a0;
+  --pad:clamp(1.25rem,5.5vw,6rem);--gap:clamp(5rem,11vw,10rem)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;background:var(--night);-webkit-text-size-adjust:100%}
+body{font:400 clamp(1.0625rem,1rem + .3vw,1.25rem)/1.8 Cairo,Tahoma,sans-serif;color:var(--foil);overflow-x:clip}
+img,canvas{display:block;max-width:100%;height:auto}
+h1,h2{font-family:Amiri,Cairo,serif;font-weight:700;line-height:1.4;text-wrap:balance}
+h1{font-size:clamp(2.3rem,4.5vw,4.75rem)}
+h2{font-size:clamp(2rem,3.7vw,3.5rem)}
+p{text-wrap:pretty;max-width:34em}
+a{color:inherit;text-underline-offset:.3em}
+:focus-visible{outline:3px solid var(--stamen);outline-offset:4px;border-radius:4px}
+.vh,.skip:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip:focus{position:fixed;inset:1rem 1rem auto auto;z-index:9;background:var(--foil);color:var(--label);padding:.5rem 1rem}
+.btn{display:inline-block;background:var(--foil);color:var(--label);font-weight:700;line-height:1.4;text-decoration:none;text-align:center;padding:.95em 1.9em;border-radius:99px;transition:background .2s,transform .2s}
+.btn:hover{background:#fff}.btn:active{transform:scale(.97)}
+
+.opening{position:relative;isolation:isolate;min-height:min(100svh,60rem);padding:1.75rem var(--pad) clamp(2.5rem,6vw,5rem);display:grid;grid-template-rows:auto 1fr;background:radial-gradient(90% 90% at 38% 30%,#122c76,var(--label) 45%,var(--night))}
+.menu{display:flex;flex-wrap:wrap;align-items:center;gap:clamp(1.1rem,2.6vw,2.5rem);font-size:1.0625rem}
+.menu a{text-decoration:none;padding:.5rem 0}.menu a:not(.home):hover{text-decoration:underline}
+.home{margin-inline-end:auto}.home img{width:5.25rem}
+.scene{position:absolute;z-index:-1;left:0;bottom:0;width:min(64vw,72rem);
+  -webkit-mask:linear-gradient(#0000,#000 16%,#000 90%,#0000),linear-gradient(to left,#0000,#000 9%);-webkit-mask-composite:source-in;
+  mask:linear-gradient(#0000,#000 16%,#000 90%,#0000),linear-gradient(to left,#0000,#000 9%);mask-composite:intersect}
+.pitch{width:min(33vw,38rem);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1.5rem}
+.pitch .btn{margin-top:.75rem}
+
+.aging{padding:var(--gap) var(--pad);display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(2rem,7vw,8rem);align-items:center}
+.words p{margin-top:1rem;max-width:27em}
+.time{margin-top:2.5rem;max-width:30rem}
+.time label{font-weight:700}
+input[type=range]{display:block;width:100%;height:44px;margin:0;accent-color:var(--stamen);cursor:grab}
+.ends{display:flex;justify-content:space-between;color:var(--mist);font-size:1rem}
+output{display:block;margin-top:1.25rem;font:700 1.75rem/1.5 Amiri,serif;color:var(--stamen)}
+figure canvas{width:min(100%,23rem);margin-inline:auto}
+figcaption{text-align:center;color:var(--mist);font-size:.95rem;margin-top:1rem}
+
+.why{display:grid;grid-template-columns:auto 1fr;gap:clamp(2rem,8vw,9rem);align-items:center;padding:0 var(--pad) var(--gap)}
+.why img{width:clamp(15rem,25vw,21rem)}
+dl{margin-top:2rem;display:grid;gap:1.5rem}
+dt{font-weight:700;font-size:1.45em;line-height:1.5}dd{margin:0;color:var(--mist)}
+
+.scents{background:var(--foil);color:var(--label);padding:var(--gap) var(--pad)}
+.scents p{margin-top:.75rem}
+form{margin-top:clamp(2rem,4vw,3.5rem);display:grid;grid-template-columns:1.7fr 1fr;gap:clamp(2rem,6vw,6rem);align-items:start}
+fieldset{border:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:.35rem clamp(1.25rem,3vw,3rem)}
+fieldset label{position:relative;cursor:pointer;display:flex;align-items:center;gap:.75rem;font:400 clamp(2rem,4.3vw,4rem)/1.65 Amiri,serif}
+fieldset input{appearance:none;flex:none;width:1.5rem;height:1.5rem;margin:0;border:2px solid var(--label);border-radius:50%;display:grid;place-items:center;cursor:pointer}
+fieldset input::after{content:"";width:.8rem;height:.8rem;border-radius:50%;background:var(--label);transform:scale(0);transition:transform .18s}
+fieldset input:checked::after{transform:none}
+fieldset input:focus-visible{outline-color:var(--blue)}
+fieldset label:hover span{color:var(--blue)}
+fieldset input:checked+span{font-weight:700}
+[lang=en]{font-family:Amiri,serif;font-size:.8em}
+.note{position:sticky;top:2rem;background:var(--label);color:var(--foil);padding:clamp(1.5rem,2.6vw,2.25rem);border-radius:1.25rem 0 1.25rem 1.25rem}
+.note h3{font-size:1rem;font-weight:700;color:var(--mist)}
+.note #msg{margin:.5rem 0 1.5rem;min-height:5.4em}
+.note .btn{display:block;padding-inline:1em}
+.note small{display:block;margin-top:.9rem;font-size:.95rem;color:var(--mist)}
+
+.gift{display:flex;align-items:center;gap:clamp(1.5rem,6vw,7rem);padding:var(--gap) var(--pad)}
+.two{font:700 clamp(11rem,30vw,27rem)/.8 Cairo;color:var(--stamen);max-width:none}
+.gift div p{margin-top:1rem;max-width:24em}
+
+.pack{position:relative;isolation:isolate;background:var(--label);display:grid;grid-template-columns:1fr 1fr;align-items:center}
+.pack div{padding:4rem var(--pad)}.pack div p{margin-top:1rem}
+.pack img{order:2;width:100%;height:100%;min-height:30rem;object-fit:cover;object-position:50% 60%}
+
+.how{padding:var(--gap) var(--pad)}
+.how ol{list-style:none;padding:0;margin-top:2.5rem;display:grid;gap:1.1rem;font-size:clamp(1.25rem,2.1vw,1.9rem);line-height:1.7}
+.how li:nth-child(2){margin-inline-start:clamp(0rem,8vw,9rem)}.how li:nth-child(3){margin-inline-start:clamp(0rem,16vw,18rem)}
+.how b{font:700 1.5em/1.5 Amiri,serif;color:var(--stamen);margin-inline-end:.35rem}
+
+.ask{padding:0 var(--pad) var(--gap);display:grid;grid-template-columns:1fr 1.5fr;gap:clamp(1.5rem,6vw,6rem)}
+summary{cursor:pointer;font-weight:700;font-size:1.2em;padding:.8rem 0}
+details p{color:var(--mist);padding-bottom:1.25rem}
+
+.end{background:linear-gradient(var(--night),var(--blue));padding:clamp(3rem,8vw,7rem) var(--pad) clamp(4rem,9vw,8rem);display:flex;align-items:center;justify-content:center;gap:clamp(2rem,9vw,10rem)}
+.end img{width:clamp(9rem,18vw,15rem)}
+.end .btn{margin:1.25rem 0}.tel{font-weight:700;white-space:nowrap}
+
+@media(max-width:1100px) and (orientation:portrait){.opening{min-height:42rem}.pitch{width:42vw}}
+@media(max-width:800px){
+  .opening{min-height:0;padding:1rem 0 0;display:block}
+  .menu{padding-inline:var(--pad)}.home img{width:4rem}
+  .pitch{width:auto;padding:1.75rem var(--pad) 0;gap:1rem}
+  .scene{position:relative;width:100%;margin-top:.5rem}
+  .opening{display:flex;flex-direction:column}.scene{order:3}
+  .aging,.why,form,.ask,.pack{grid-template-columns:minmax(0,1fr)}
+  .aging figure{order:-1}figure canvas{width:min(62vw,17rem)}
+  .words p{margin-top:.5rem}.time{margin-top:1.5rem}
+  .why img{width:min(62vw,16rem)}
+  .note{position:static}
+  .gift{align-items:center}.two{font-size:9.5rem}
+  .pack img{order:0;min-height:0;aspect-ratio:1}
+  .pack div{padding:2.5rem var(--pad) 3.5rem}
+  .end{flex-direction:column;text-align:center}
+}
+@media(max-width:480px){.gift{display:block}.two{margin-bottom:2.5rem}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
