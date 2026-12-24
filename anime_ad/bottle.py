@@ -2,7 +2,18 @@
 # usage: bottle.py <ref/bottle_new.png> <petal layer.png, updated in place>
 import sys,numpy as np
 from PIL import Image,ImageDraw,ImageFilter
-im=Image.open(sys.argv[1]).convert('RGB');W,H=im.size;k=4;m=Image.new('L',(W*k,H*k));d=ImageDraw.Draw(m)
+im=Image.open(sys.argv[1]).convert('RGB')
+# swap the 8-petal emblem in the photo for the official logo
+px=np.asarray(im).astype(float);x0,x1,y0,y1=132,410,430,712
+top=px[y0-8:y0,x0:x1].mean(0);bot=px[y1:y1+8,x0:x1].mean(0);t=np.linspace(0,1,y1-y0)[:,None,None]
+fill=top*(1-t)+bot*t+np.random.default_rng(2).normal(0,1.2,(y1-y0,x1-x0,1))
+fx=np.clip(np.minimum(np.arange(x1-x0),np.arange(x1-x0)[::-1])/6,0,1)[None,:,None];px[y0:y1,x0:x1]=px[y0:y1,x0:x1]*(1-fx)+fill*fx
+lg=np.asarray(Image.open('ref/logo_silver.webp').convert('RGB')).astype(float)[225:1095,205:1085]
+m0=np.clip((lg[...,0]-62)/70,0,1);pre=np.dstack([lg*m0[...,None],m0*255]);lw,lh=274,271
+pre=np.dstack([np.asarray(Image.fromarray(pre[...,i].astype(np.float32)).resize((lw,lh),Image.LANCZOS)) for i in range(4)])
+al0=np.clip(pre[...,3:]/255,1e-3,1);col=np.clip(pre[...,:3]/al0,0,255);al0=np.clip(al0,0,1)**.72
+X0,Y0=int(270-lw/2),437;px[Y0:Y0+lh,X0:X0+lw]=px[Y0:Y0+lh,X0:X0+lw]*(1-al0)+np.clip(col*1.08,0,255)*al0
+im=Image.fromarray(np.clip(px,0,255).astype(np.uint8));W,H=im.size;k=4;m=Image.new('L',(W*k,H*k));d=ImageDraw.Draw(m)
 def smooth(p,n=3):   # Chaikin corner cutting
     for _ in range(n):p=[q for a,b in zip(p,p[1:]+p[:1]) for q in((a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25),(a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75))]
     return p
