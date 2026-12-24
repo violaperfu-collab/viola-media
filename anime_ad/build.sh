@@ -7,5 +7,5 @@ if [ -n "$LAYERS" ]; then for g in base far mid near; do "$PY" sky.py "$W" $g & 
 node titles.js "$W"; "$PY" score.py "$W/score.wav" & 
 for i in 0 1 2 3; do "$PY" film.py "$W" seg $((i*126)) $((i*126+126)) "$W/s$i.mp4" & done; wait
 for i in 0 1 2 3; do echo "file '$W/s$i.mp4'"; done > "$W/list.txt"
-ffmpeg -v error -y -f concat -safe 0 -i "$W/list.txt" -i "$W/score.wav" -af "loudnorm=I=-15:TP=-2.5:LRA=11,aresample=48000,alimiter=limit=0.76:level=false" \
+ffmpeg -v error -y -f concat -safe 0 -i "$W/list.txt" -i "$W/score.wav" -af "loudnorm=I=-22:TP=-3:LRA=15,aresample=48000,alimiter=limit=0.76:level=false" \
  -c:v libx264 -crf 19 -preset fast -maxrate 14M -bufsize 20M -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart viola_anime_ad.mp4

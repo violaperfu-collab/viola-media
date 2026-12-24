@@ -1,4 +1,5 @@
-# Original score + weather, synthesized and cut to the film. usage: score.py <out.wav>
+# Scene sound (rain, thunder, wind, whooshes), synthesized and cut to the film. usage: score.py <out.wav> [music]
+# The score is off unless 'music' is passed.
 import sys,numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter,sosfilt,fftconvolve
@@ -18,6 +19,10 @@ def strings(ns,d,a=.8,r=.9,cut=1600,v=1):
     return F(x,cut,'low')*np.minimum(t/a,1)*np.minimum((d-t)/r,1)*.028*v
 def noise(d,lo,hi):return F(rng.normal(size=int(d*SR)),[lo,hi],'band')
 def boom(v=1):t=T(3);return (np.tanh(1.8*np.sin(2*np.pi*(38*t+60*(1-np.exp(-t*12))/12))*np.exp(-t*1.7))+.35*F(rng.normal(size=len(t)),700,'low')*np.exp(-t*9))*v
+MUSIC='music' in sys.argv[2:]
+if not MUSIC:
+    piano=harp=strings=lambda *a,**k:np.zeros(SR)
+    _b=boom;boom=lambda v=1:F(_b(v),90,'low')*.6
 env=lambda t,*k:np.interp(t,[a for a,_ in k],[b for _,b in k])
 # B minor -> D major. quiet piano line over the waiting, full strings when it opens
 for t,ns in((0,(35,54,62)),(2.7,(43,59,62)),(5.3,(40,55,59)),(7.9,(42,57,61))):add(strings([n+12 if n<48 else n for n in ns],3.3,1.0,1.1,900,1.1),t,.9)
@@ -28,14 +33,14 @@ for i in range(9):add(harp((71,74,78,83,86)[i%5],.5),.5+i*.24,.55,.5*np.sin(i),.
 add(boom(.35),2.72,.7);[add(harp(n,.8),2.72+.05*i,.8,(-1)**i*.4,.9) for i,n in enumerate((59,66,71,74,78))]
 # hush, reversed swell, bloom
 t=T(1.0);add(F(rng.normal(size=len(t)),[600,6000],'band')*(t/1.0)**3*.11,9.82,1,0,.6)
-t=T(.9);add(strings((74,78,81),.9,.85,.03,3500,1.2)*(t/.9)**1.5,9.9)
+t=T(.9);add(strings((74,78,81),.9,.85,.03,3500,1.2)[:len(t)]*(t/.9)**1.5,9.9)
 B=10.8;add(boom(),B,.62);[add(harp(n,1),B+.045*i,1,.6*np.sin(i*2),.9) for i,n in enumerate((62,66,69,74,78,81,86,90,93))]
 CH=((B,2.35,(43,55,62,66,71,74,79)),(B+2.2,1.35,(45,57,61,64,69,73,76)),(B+3.4,1.35,(47,59,62,66,71,74,78)),(15.4,2.7,(38,50,57,62,66,69,74,78)),(17.9,1.6,(43,55,59,62,67,71,74)),(19.3,1.7,(38,50,57,62,66,69,74)))
 for t,d,ns in CH:add(strings(ns,d,.12 if t in(B,15.4) else .3,.5,2600,1.25),t,.85,0,.45);add(piano(ns[0],1,3),t,1,-.2)
 for t,n in((10.8,86),(11.45,85),(12.1,83),(12.75,81),(13.0,85),(13.6,83),(14.2,83),(14.8,86),(15.4,90),(16.05,88),(16.7,86),(17.3,81),(17.9,83),(18.5,86),(19.3,86)):add(piano(n,1),t,1.05,.15,.6);add(piano(n-12,.7),t,.8,-.15,.5)
 for i in range(22):add(harp((62,66,69,74,78,81,85,86)[i%8]+(12 if i>12 else 0),.6),13.05+i*.105,.5,np.sin(i*.8),.8)   # whirl
 t=T(1.5);add(noise(1.5,300,5000)*(t/1.5)**3*.14,13.9,1,0,.5);add(boom(),15.4,.7);[add(harp(n,1),15.4+.04*i,.9,.6*np.sin(i*2),.9) for i,n in enumerate((62,69,74,78,81,86,90))]
-t=T(1.2);add(sum(np.sin(2*np.pi*f*t)*np.exp(-t*(5+i)) for i,f in enumerate((2793,3520,5274)))*.05,16.3,1,.2,1)  # glint
+t=T(1.2);add(sum(np.sin(2*np.pi*f*t)*np.exp(-t*(5+i)) for i,f in enumerate((2793,3520,5274)))*.05*MUSIC,16.3,1,.2,1)  # glint
 ti=np.arange(len(L))/SR
 def bed(lo,hi,g,*k):L[:]+=np.stack([noise(len(L)/SR,lo,hi) for _ in(0,1)],1)*(env(ti,*k)*g)[:,None]
 bed(180,900,.030,(0,.6),(2.5,.35),(5,.8),(7,1.),(9,.4),(10.6,0),(12.8,.2),(14.6,1.4),(15.6,.4),(21,.3))
